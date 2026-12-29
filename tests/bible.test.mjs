@@ -77,9 +77,23 @@ test('a book page shows its introduction, its topics and every titled passage; a
  assert.match(text('#main'),/Nothing written on Ruth 1:1-5 yet/);
  assert.match(text('.attribution'),/King James Version/);assert.match(text('.attribution'),/Berean Standard Bible/);
 
- // A stale id offers the passage that contains it; a wrong book offers the list.
+ /*
+   An id that names a real VERSE RANGE now opens that range, even though no
+   heading covers it. This is what lets a topic open the passage it actually
+   cites — Faith cites Hebrews 11:1-6, which no single heading covers — and it
+   is also the better answer to a heading id that has changed, because, as this
+   page has always told people, "the Scripture it named has not gone anywhere".
+ */
  await go('#bible/ruth/ruth-1-3-4');
+ assert.match(text('main h1'),/Ruth 1:3-4/);assert.doesNotMatch(text('main h1'),/not here/);
+
+ // An id that is NOT a range still offers the passage that contains it...
+ await go('#bible/ruth/ruth-1-3');
  assert.match(text('main h1'),/not here/);assert.match(text('a.btn.primary'),/Read Naomi Becomes a Widow, which contains it/);
+
+ // ...and one that names nothing in the book is still simply not here.
+ await go('#bible/ruth/ruth-99-1-2');
+ assert.match(text('main h1'),/not here/);
  await go('#bible/fictional-missing');assert.match(text('main h1'),/not here/);assert.ok($('a[href="#bible"]'));
 });
 
