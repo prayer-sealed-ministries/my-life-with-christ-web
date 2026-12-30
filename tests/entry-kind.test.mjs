@@ -119,6 +119,36 @@ test('a sermon offers speaker and series; a prayer does not', async () => {
   assert.equal($('[data-action="write-expand"]').textContent.trim(), 'Fewer fields');
 });
 
+test('the Main Scripture hint does not point at a hidden field', async () => {
+  /*
+   * It said "Other passages go under Reference notes, below your notes" on
+   * every kind. On a prayer and a reflection, Reference notes is behind "Add
+   * more" and the notes box is not on the sheet at all — so the sentence sent
+   * a reader looking for two things that were not there.
+   *
+   * The hint follows the sheet now: it names Reference notes when Reference
+   * notes is on screen, and "Add more" when it is not.
+   */
+  const hintFor = (id) => {
+    const field = w.document.querySelector(`#${id}`)?.closest('.field');
+    return field?.querySelector('.small-note, .hint, p')?.textContent ?? '';
+  };
+
+  await go('#write/prayer');
+  assert.equal(w.document.querySelector('#referenceNote0'), null, 'reference notes are on screen');
+  const folded = hintFor('mainScripture');
+  assert.match(folded, /Add more/, 'the hint does not say where other passages go');
+  assert.doesNotMatch(folded, /Reference notes/, 'the hint names a hidden field');
+
+  click('[data-action="write-expand"]');
+  await waitFor(() => $('#speaker'), 'the fields after Add more');
+  const opened = hintFor('mainScripture');
+  assert.match(opened, /Reference notes/, 'the hint stopped naming the field it can see');
+
+  await go('#write/sermon');
+  assert.match(hintFor('mainScripture'), /Reference notes/, 'a sermon lost the pointer');
+});
+
 test('a prayer leads with the prayer box, and the cursor is in it', async () => {
   await go('#write/prayer');
   const boxes = [...w.document.querySelectorAll('#entry-form textarea')].map((t) => t.id);
