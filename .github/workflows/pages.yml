@@ -60,6 +60,12 @@ jobs:
           cache: npm
       - run: npm ci
 
+      # The published privacy policy must be what the approved markdown renders
+      # to. The suite checks this too; this runs first so a drift failure is
+      # not buried under 175 passing tests.
+      - name: Privacy policy is current
+        run: npm run check:privacy
+
       - name: Test suite
         run: npm test
 
