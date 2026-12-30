@@ -61,6 +61,13 @@
       "sha256": "958f9736e15032052e96a6647892d711d8edf374a50608526c7873e73c704dfe"
     },
     {
+      "companionPath": "content/privacy-policy.md",
+      "nativePath": "docs/PRIVACY-POLICY.md",
+      "kind": "exact",
+      "why": "The privacy policy. One document covers the app and this companion, and this repository is the one that publishes it, at /privacy. A change on the native side must be rendered and republished here, so the weekly drift check is what makes \"the two cannot drift\" true across repositories rather than only inside this one.",
+      "sha256": "05fdca4fd0292dc6d50cee6685bacd72bc56c574b6355b284c95ab834bb5b698"
+    },
+    {
       "companionPath": "dist/kjv/books.js",
       "nativePath": "scripts/lib/books.mjs",
       "kind": "generated",
