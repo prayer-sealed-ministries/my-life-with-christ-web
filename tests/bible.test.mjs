@@ -120,7 +120,7 @@ test('“Write about this passage” files an entry under the passage, and the p
  const inside={...JSON.parse(JSON.stringify(e)),id:'fictional-inside',title:'Fictional: verse 3 only',scriptureRefs:[],anchors:[{kind:'scripture',book:'ruth',chapterStart:1,verseStart:3,chapterEnd:1,verseEnd:3}]};
  await db.put('entries',inside);
  await go('#bible/ruth/ruth-1-1-5');assert.match(text('#main'),/Fictional: verse 3 only/);
- await go('#journal');input('search','Naomi Becomes');assert.equal(text('#search-status'),'0 saved entries found.','a heading title is not the entry’s own words');
- input('search','Ruth 1:1-5');assert.equal(text('#search-status'),'1 saved entries found.','the passage reference finds the entry');input('search','');
+ await go('#journal');input('search','Naomi Becomes');assert.match(text('#search-status'),/^Showing 0 of /,'a heading title is not the entry’s own words');
+ input('search','Ruth 1:1-5');assert.match(text('#search-status'),/^Showing 1 of /,'the passage reference finds the entry');input('search','');
  assert.equal(segmentTitle(ruth[0]),'Naomi Becomes a Widow');
 });

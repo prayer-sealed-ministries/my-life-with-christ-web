@@ -57,12 +57,19 @@ async function submit(id,until){const f=w.document.getElementById(id);assert.ok(
 async function chooseJSON(raw,name){const bytes=new TextEncoder().encode(JSON.stringify(raw));const picker=$('#file-picker');Object.defineProperty(picker,'files',{configurable:true,value:[{name,size:bytes.length,arrayBuffer:async()=>bytes.buffer}]});const error=$('#form-error');if(error)error.textContent='';picker.dispatchEvent(new w.Event('change',{bubbles:true}));await waitFor(()=>$('#import-review')||$('#unlock-form')||text('#form-error'),`${name} to be reviewed, asked for a password, or refused`);}
 const lastExportAt=async()=>(await db.all('settings')).find(s=>s.id==='last-export')?.value.at;
 
+/**
+ * Drafts have their own tab in My Journal now, rather than a band above the
+ * list. Choosing a tab re-renders the route, which is async — asserting
+ * straight after the click reads the page that was there before it.
+ */
+async function clickTab(tab){const el=[...w.document.querySelectorAll('[data-action="journal-tab"]')].find(t=>t.dataset.tab===tab);assert.ok(el,'no '+tab+' tab');el.dispatchEvent(new w.MouseEvent('click',{bubbles:true,cancelable:true}));await waitFor(()=>[...w.document.querySelectorAll('[data-action="journal-tab"]')].find(t=>t.dataset.tab===tab)?.getAttribute('aria-pressed')==='true','the '+tab+' tab to take');}
+
 test('wired UI writes and reloads drafts, saves separate fields, exports and creates a QR without network calls',async()=>{
  assert.match(text('h1'),/A little space/);assert.equal(document.querySelectorAll('h1').length,1);
  await go('#write/sermon');input('title','Remembering Sunday');input('notes','Notes kept separate <img src=x onerror=alert(1)>');input('reflection','My private reflection');input('prayer','My private prayer');input('mainScripture','John 15:1-8');
  const ds=await waitFor(async()=>{const rows=await db.all('drafts');return rows.length===1&&rows[0].form.prayer==='My private prayer'&&rows[0].form.scriptureRefs[0]==='John 15:1-8'?rows:null;},'the draft to hold everything typed');
  assert.equal(ds.length,1);assert.equal(ds[0].form.prayer,'My private prayer');
- await go('#journal');assert.match(text('#main'),/Continue a draft/);await go('#write/draft/'+ds[0].id);assert.equal($('#reflection').value,'My private reflection');
+ await go('#journal');await clickTab('drafts');assert.match(text('#main'),/Continue writing/);await go('#write/draft/'+ds[0].id);assert.equal($('#reflection').value,'My private reflection');
  await submit('entry-form');const es=await db.all('entries');assert.equal(es.length,1);assert.equal(es[0].notes,'Notes kept separate <img src=x onerror=alert(1)>');assert.equal(es[0].reflection,'My private reflection');assert.equal(es[0].prayer,'My private prayer');assert.equal((await db.all('drafts')).length,0);assert.equal(document.querySelectorAll('img').length,0);
  await go('#transfer');click('[data-action="export-app"]');assert.ok($('#dialog').open);let before=downloads.length;click('#download-confirm');await waitFor(()=>downloads.length>before,'the journal download');let out=JSON.parse(await downloads.at(-1).text());assert.equal(out.format,'journey-export');assert.equal(out.entries[0].prayer,'My private prayer');
  await go('#church');assert.ok($('#pack-form').contains($('[type="submit"]')));input('pack-title','Abide');input('pack-church','A church');input('pack-speaker','A pastor');input('pack-scripture','John 15:1-8');input('pack-body','## Outline\n\n1. Read\n2. Reflect');before=downloads.length;await submit('pack-form');assert.ok(downloads.length>before,'the pack was downloaded');out=JSON.parse(await downloads.at(-1).text());assert.equal(out.format,'my-life-with-christ-sermon-notes');assert.equal(out.bodyMarkdown,'## Outline\n\n1. Read\n2. Reflect');assert.ok(!('prayer' in out));

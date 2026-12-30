@@ -103,7 +103,7 @@ test('“Write about” files a new entry under the topic; topics can be added a
  await go('#topics');
  assert.match([...document.querySelectorAll('.topic-card')].find(c=>/Marriage/.test(c.textContent)).textContent,/1 of your entries/);
  await go('#journal');
- input('search','husband');assert.equal(text('#search-status'),'1 saved entries found.','an alias finds the entry');
+ input('search','husband');assert.match(text('#search-status'),/^Showing 1 of /,'an alias finds the entry');
  assert.match(text('.entry-card .entry-topics'),/Marriage/);
  input('search','');
 

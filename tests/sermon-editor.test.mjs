@@ -94,7 +94,7 @@ test('the editor names the main Scripture, keeps the sermon link, and carries re
  assert.ok($('a[href="https://example.org/sermons/fictional-abide"]'),'a safe link is clickable');
 
  // Search finds a reference note.
- await go('#journal');input('search','rooted by streams');assert.equal($('#search-status').textContent,'1 saved entries found.');input('search','');
+ await go('#journal');input('search','rooted by streams');assert.match($('#search-status').textContent,/^Showing 1 of /);input('search','');
 
  // The readable copy carries them with the reader's notes, not behind the private-field choices.
  await go('#entry/'+e.id);click('[data-action="markdown"]');const preview=$('#share-preview').textContent;
