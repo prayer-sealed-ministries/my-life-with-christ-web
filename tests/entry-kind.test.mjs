@@ -75,9 +75,13 @@ function setKind(value) {
   kind.dispatchEvent(new w.Event('change', { bubbles: true }));
 }
 
-test('writing about a passage starts as a Bible reading', async () => {
+test('writing about a passage starts as a Reflection', async () => {
+  // It used to start a Bible reading. That kind is no longer one a reader can
+  // choose, and starting a new entry as a kind the chooser does not offer is
+  // the contradiction this change exists to remove — a passage entry is a
+  // reflection on a passage.
   await go('#write/passage/ruth/ruth-1-1-5');
-  assert.equal($('#kind').value, 'reading');
+  assert.equal($('#kind').value, 'reflection');
   // And the passage it was started from is on the entry.
   assert.match($('#main').textContent, /Filed under/);
 });
@@ -131,8 +135,11 @@ test('changing the kind keeps the topic the entry was started from', async () =>
   const before = chips();
   assert.ok(before.length > 0, 'no topic chip to begin with');
 
-  setKind('letter');
-  assert.equal($('#kind').value, 'letter');
+  // An OFFERED kind. This used to pick 'letter', which is no longer on the
+  // menu — the claim here is that a kind change keeps the topic, not that any
+  // particular kind is choosable.
+  setKind('prayer');
+  assert.equal($('#kind').value, 'prayer');
   assert.deepEqual(chips(), before, 'the topic was lost');
 });
 
@@ -174,4 +181,56 @@ test('a field removed from the form does not erase what the entry already holds'
     'the draft to be written',
   );
   assert.equal(draft.form.speaker, 'Pastor Example', 'the speaker was erased with the field');
+});
+
+/*
+ * Three kinds on the menu, and nothing lost by shortening it.
+ *
+ * The same decision the app made, and the two editions must agree because one
+ * journal is written in both. Bible reading and Letter are retired as CHOICES
+ * only: a journal that round-trips still comes back as what it was, and an
+ * entry that IS one keeps saying so — including in this very chooser, because
+ * a <select> whose value matches no option shows the FIRST one, which would
+ * put "Sermon" on the screen above somebody's Bible reading.
+ */
+test('the chooser offers a sermon, a prayer and a reflection — and nothing else', async () => {
+  await go('#write/sermon');
+  const offered = [...$('#kind').options].map((o) => o.value);
+  assert.ok(offered.length >= 3, 'the chooser rendered nothing');
+  assert.deepEqual(offered, ['sermon', 'prayer', 'reflection']);
+});
+
+test('an entry that is already a Bible reading still says so', async () => {
+  // The old route still opens, which is half the promise: a bookmarked link
+  // to #write/reading is one somebody may still have.
+  await go('#write/reading');
+  assert.equal($('#kind').value, 'reading', 'the kind fell back to the first option');
+  const offered = [...$('#kind').options].map((o) => o.value);
+  assert.ok(offered.includes('reading'), 'a reading cannot say what it is');
+  assert.deepEqual(offered, ['sermon', 'reading', 'prayer', 'reflection'],
+    'the retired kind was appended rather than kept in canonical order');
+});
+
+test('a retired kind is still a real kind, so an archive round-trips', async () => {
+  const { KINDS, kindChoices } = await import('../dist/core.js');
+  for (const kind of ['reading', 'letter']) {
+    assert.ok(Object.hasOwn(KINDS, kind), `${kind} stopped existing`);
+    assert.ok(kindChoices(kind).includes(kind), `${kind} is unreachable for an entry that is one`);
+  }
+  assert.deepEqual(kindChoices(), ['sermon', 'prayer', 'reflection']);
+  assert.deepEqual(kindChoices('prayer'), ['sermon', 'prayer', 'reflection']);
+});
+
+test('the journal filter still finds the kinds it no longer offers', async () => {
+  // Filtering is not choosing. Somebody with twenty Bible readings must still
+  // be able to ask for them.
+  await go('#journal');
+  const filter = w.document.getElementById('kind-filter');
+  // Unconditional: a `if (filter)` here would pass by finding nothing, which
+  // is the exact shape of check this project keeps catching.
+  assert.ok(filter, 'the journal has no kind filter to check');
+  const values = [...filter.options].map((o) => o.value);
+  assert.ok(values.includes('reading'), 'the filter stopped offering Bible reading');
+  assert.ok(values.includes('letter'), 'the filter stopped offering Letter');
+  assert.ok(values.length >= 6, `the filter offers only ${values.length} options`);
 });

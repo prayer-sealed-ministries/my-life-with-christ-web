@@ -1,4 +1,28 @@
 export const KINDS = {sermon:'Sermon',reading:'Bible reading',prayer:'Prayer',reflection:'Reflection',letter:'Letter'};
+
+/*
+ * The kinds a reader can CHOOSE, which is a shorter list than the kinds that
+ * exist. Sermon, Prayer, Reflection — the owner's decision, matching the app.
+ *
+ * Bible reading and Letter are retired as CHOICES and nothing more. KINDS
+ * above still carries them, so an archive written any time since this
+ * companion shipped still validates, an entry that IS one still says so in
+ * the journal list, in search and in a readable copy, and `kindChoices` keeps
+ * it on the editor's own menu for an entry that already carries it.
+ *
+ * That last part is load-bearing: a <select> whose value matches no option
+ * displays the FIRST one, so without it the screen would say "Sermon" about
+ * somebody's Bible reading, and the next save would make it true. A kind is
+ * part of what somebody wrote down.
+ */
+export const OFFERED_KINDS = ['sermon','prayer','reflection'];
+
+/** The kinds to show in a chooser, given what the entry already is. */
+export function kindChoices(current) {
+  const offered = OFFERED_KINDS;
+  if (!current || offered.includes(current)) return offered;
+  return Object.keys(KINDS).filter((k) => k === current || offered.includes(k));
+}
 export const SERMON_FORMAT = 'my-life-with-christ-sermon-notes';
 export const MAX_BYTES = 16 * 1024 * 1024;
 export const MAX_PROTECTED_BYTES = 11 * 1024 * 1024;
