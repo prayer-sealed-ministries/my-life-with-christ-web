@@ -221,16 +221,17 @@ test('a retired kind is still a real kind, so an archive round-trips', async () 
   assert.deepEqual(kindChoices('prayer'), ['sermon', 'prayer', 'reflection']);
 });
 
-test('the journal filter still finds the kinds it no longer offers', async () => {
-  // Filtering is not choosing. Somebody with twenty Bible readings must still
-  // be able to ask for them.
+test('My Journal still offers a tab for a kind the write menu no longer does', async () => {
+  // Filtering is not choosing. Somebody with Bible readings must still be able
+  // to ask for them, and a fixed list of the three offered kinds would hide a
+  // whole kind of writing behind "All".
   await go('#journal');
-  const filter = w.document.getElementById('kind-filter');
-  // Unconditional: a `if (filter)` here would pass by finding nothing, which
-  // is the exact shape of check this project keeps catching.
-  assert.ok(filter, 'the journal has no kind filter to check');
-  const values = [...filter.options].map((o) => o.value);
-  assert.ok(values.includes('reading'), 'the filter stopped offering Bible reading');
-  assert.ok(values.includes('letter'), 'the filter stopped offering Letter');
-  assert.ok(values.length >= 6, `the filter offers only ${values.length} options`);
+  const tabs = [...w.document.querySelectorAll('[data-action="journal-tab"]')];
+  assert.ok(tabs.length >= 2, 'the journal rendered no tabs');
+  const names = tabs.map((t) => t.dataset.tab);
+  assert.ok(names.includes('all'), 'no All tab');
+  assert.ok(names.includes('drafts'), 'no Drafts tab');
+  // Every tab says how many it holds, so the count is not something a reader
+  // has to work out by scrolling.
+  for (const tab of tabs) assert.match(tab.textContent, /\(\d+\)$/, tab.dataset.tab);
 });

@@ -233,16 +233,22 @@ test('search count and QR creation update existing polite status nodes without m
   search.focus();
   input('#search', 'fictional-no-match-for-accessibility');
   assert.equal(node('#search-status'), status, 'Live node persists across result replacement');
-  assert.equal(status.textContent, '0 saved entries found.');
+  // The count describes the list on screen, not the whole journal — a status
+  // reading "1 entry" over an empty result is a mismatch only a sighted
+  // reader catches.
+  assert.match(status.textContent, /^Showing 0 of /);
   assert.equal(document.activeElement, search);
   input('#search', '');
-  assert.equal(status.textContent, '1 saved entries found.');
-  const kind = node('#kind-filter');
-  kind.value = 'prayer';
-  kind.dispatchEvent(new w.Event('change', {bubbles: true}));
-  assert.equal(status.textContent, '0 saved entries found.');
-  kind.value = 'all';
-  kind.dispatchEvent(new w.Event('change', {bubbles: true}));
+  assert.equal(status.textContent, '1 saved entry in your journal.');
+
+  // The kind dropdown became a row of tabs. Narrowing by one still updates
+  // the same live node rather than replacing it.
+  const sermonTab = [...document.querySelectorAll('[data-action="journal-tab"]')]
+    .find(tab => tab.dataset.tab === 'sermon');
+  assert.ok(sermonTab, 'no Sermon Notes tab to narrow by');
+  sermonTab.dispatchEvent(new w.MouseEvent('click', {bubbles: true, cancelable: true}));
+  await waitFor(() => node('#search-status')?.textContent.startsWith('Showing'), 'the tab to narrow');
+  assert.match(node('#search-status').textContent, /^Showing 1 of 1 saved entry\.$/);
   await go('#church');
   const qrStatus = node('#qr-status');
   assertPoliteStatus(qrStatus);
@@ -382,6 +388,12 @@ test('long fictional titles are preserved as text across entry, draft, selection
     assert.equal(document.querySelectorAll('main img').length, 0, 'Title markup remains text');
   }
   await go('#journal');
+  // Drafts have their own tab now, rather than a band above the list.
+  const draftsTab = [...document.querySelectorAll('[data-action="journal-tab"]')]
+    .find(tab => tab.dataset.tab === 'drafts');
+  assert.ok(draftsTab, 'no Drafts tab');
+  draftsTab.dispatchEvent(new w.MouseEvent('click', {bubbles: true, cancelable: true}));
+  await waitFor(() => document.querySelectorAll('.draft-banner strong').length > 0, 'the drafts tab');
   assert.ok([...document.querySelectorAll('.draft-banner strong')].some(element => element.textContent === longTitle));
   await go('#entry/' + entry.id);
   click('[data-action="markdown"]');

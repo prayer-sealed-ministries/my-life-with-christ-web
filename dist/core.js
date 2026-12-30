@@ -1,4 +1,19 @@
-export const KINDS = {sermon:'Sermon',reading:'Bible reading',prayer:'Prayer',reflection:'Reflection',letter:'Letter'};
+/*
+ * The words a reader sees for each kind. DISPLAY ONLY — the stored value is
+ * still `sermon`, in every entry and every archive ever written. "Sermon
+ * Notes" because what somebody writes on a Sunday is a set of notes about a
+ * sermon, not the sermon itself; the app says the same.
+ */
+export const KINDS = {sermon:'Sermon Notes',reading:'Bible reading',prayer:'Prayer',reflection:'Reflection',letter:'Letter'};
+
+/*
+ * The same kinds as words to count with. A type NAME and a counting word are
+ * different: a tab says "Sermon Notes", a count says "7 sermon notes".
+ */
+export const KIND_COUNTS = {sermon:{one:'sermon note',many:'sermon notes'},reading:{one:'reading',many:'readings'},prayer:{one:'prayer',many:'prayers'},reflection:{one:'reflection',many:'reflections'},letter:{one:'letter',many:'letters'}};
+
+/* The tab heading for each kind: plural, because a tab names a collection. */
+export const KIND_TABS = {sermon:'Sermon Notes',reading:'Bible readings',prayer:'Prayers',reflection:'Reflections',letter:'Letters'};
 
 /*
  * The kinds a reader can CHOOSE, which is a shorter list than the kinds that
