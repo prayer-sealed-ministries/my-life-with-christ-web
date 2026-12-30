@@ -73,8 +73,10 @@ test('“Write about” files a new entry under the topic; topics can be added a
  await go('#write/topic/marriage');
  assert.ok($('#entry-form'));
  assert.match(text('#topic-chips'),/Marriage/);
- assert.ok($('details[open]'),'the details panel opens when a topic is already attached');
- input('title','Fictional: on marriage');input('notes','Fictional notes');
+ // Topics are on the sheet itself now, on every kind — filing an entry under
+ // what it is about is part of writing it, not an extra behind a disclosure.
+ assert.equal($('#topic-chips').closest('details'),null,'topics are inside a disclosure');
+ input('title','Fictional: on marriage');input('reflection','Fictional notes');
 
  click('[data-action="add-topic"]');
  await waitFor(()=>text('#form-error'),'the choose-a-topic refusal');

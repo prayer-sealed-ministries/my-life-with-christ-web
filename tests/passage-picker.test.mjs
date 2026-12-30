@@ -136,9 +136,22 @@ test('a typed range the headings do not cover still saves', async () => {
   input('mainScripture', 'Romans 8:28-30');
   input('notes', 'ZZPICK notes');
 
+  /*
+    Wait for the draft to hold the thing being asserted, not merely to exist.
+
+    Each keystroke queues a save, so "a draft with this title" can be the one
+    written after the title and before the reference — which under load is
+    exactly what was found, and the assertion then failed on an empty
+    `scriptureRefs` that was never going to be anything else.
+  */
   const draft = await waitFor(
-    async () => (await db.all('drafts')).find((d) => d.form?.title === 'ZZPICK typed range'),
-    'the draft',
+    async () =>
+      (await db.all('drafts')).find(
+        (d) =>
+          d.form?.title === 'ZZPICK typed range' &&
+          JSON.stringify(d.form.scriptureRefs ?? []).includes('Romans 8:28-30'),
+      ),
+    'the draft to carry the typed range',
   );
   assert.match(JSON.stringify(draft.form.scriptureRefs ?? draft.form), /Romans 8:28-30/);
 });
