@@ -9,7 +9,9 @@
     "validate:artifact": "node scripts/validate-artifact.mjs",
     "verify:app-compat": "node scripts/verify-app-compat.mjs",
     "check:native-drift": "node scripts/check-native-drift.mjs",
-    "sync:app-data": "node scripts/sync-app-data.mjs"
+    "sync:app-data": "node scripts/sync-app-data.mjs",
+    "build:privacy": "node scripts/build-privacy-page.mjs",
+    "check:privacy": "node scripts/build-privacy-page.mjs --check"
   },
   "dependencies": {
     "qrcode-generator": "2.0.4"

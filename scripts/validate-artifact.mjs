@@ -37,6 +37,7 @@ const SENTINELS = [
   { needle: 'In the beginning God created the heaven and the earth.', why: 'the King James text, in kjv/genesis.js' },
   { needle: 'King James Version', why: 'the Scripture attribution shown beside the text' },
   { needle: 'Berean Standard Bible', why: 'the section-heading attribution, and the headings themselves in sections.js' },
+  { needle: 'We cannot read your journal', why: 'the privacy policy itself, in privacy.html' },
 ];
 
 /** Below these, this is not a real artifact. */
@@ -48,6 +49,9 @@ const MINIMUM_BYTES = 5_000_000;
 /** Runtime modules the application imports from one another. */
 const REQUIRED_FILES = [
   'index.html',
+  // The privacy policy is a store requirement and the address printed inside
+  // the app. A build that dropped it would 404 a link two app screens carry.
+  'privacy.html',
   'app.js',
   'core.js',
   'storage.js',
@@ -172,6 +176,7 @@ async function main() {
 
   // ---- 4. Paths stay relative, so root and subpath hosting both work. ----
   const html = contents.get('index.html') ?? '';
+  const policyPage = contents.get('privacy.html') ?? '';
   for (const [, attr, value] of html.matchAll(/\s(src|href)="([^"]+)"/g)) {
     if (value.startsWith('/') || /^[a-z]+:\/\//i.test(value)) {
       if (!value.startsWith('#')) {
@@ -182,7 +187,15 @@ async function main() {
       }
     }
   }
-  ran.set('PATHS_RELATIVE', 'no absolute or cross-origin asset paths in index.html');
+  for (const [, attr, value] of policyPage.matchAll(/\s(src|href)="([^"]+)"/g)) {
+    if ((value.startsWith('/') || /^[a-z]+:\/\//i.test(value)) && !value.startsWith('#')) {
+      failures.push({
+        assertion: 'PATHS_RELATIVE',
+        detail: `privacy.html ${attr}="${value}" is absolute; this artifact must work at a domain root and a project subpath`,
+      });
+    }
+  }
+  ran.set('PATHS_RELATIVE', 'no absolute or cross-origin asset paths in index.html or privacy.html');
 
   // ---- 5. The policy that keeps writing on the device is intact. ----
   if (!html.includes("connect-src 'none'")) {
@@ -194,7 +207,22 @@ async function main() {
   if (!/Content-Security-Policy/i.test(html)) {
     failures.push({ assertion: 'CSP_INTACT', detail: 'index.html declares no Content Security Policy' });
   }
-  ran.set('CSP_INTACT', "Content Security Policy present, with connect-src 'none'");
+  if (!policyPage.includes("connect-src 'none'")) {
+    failures.push({
+      assertion: 'CSP_INTACT',
+      detail: "privacy.html no longer declares connect-src 'none'",
+    });
+  }
+  if (!policyPage.includes("script-src 'none'")) {
+    failures.push({
+      assertion: 'CSP_INTACT',
+      // The policy page is a document. It needs no script, and a page about
+      // not sending your writing anywhere should not run code to display
+      // itself — so it forbids script outright rather than allowing 'self'.
+      detail: "privacy.html no longer declares script-src 'none'",
+    });
+  }
+  ran.set('CSP_INTACT', "Content Security Policy present in index.html and privacy.html, with connect-src 'none'");
 
   // ---- 6. Nothing published that should not be. ----
   const maps = paths.filter((path) => extname(path) === '.map');
