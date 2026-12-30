@@ -39,7 +39,10 @@ test('the topics page lists all 40, filters by alias, and a topic page shows its
  assert.equal(document.querySelectorAll('main h1').length,1);
  assert.equal(document.querySelectorAll('.topic-card').length,40);
  assert.match(text('#topics-status'),/Showing all 40 topics/);
- assert.equal($('nav [aria-current="page"]')?.dataset.nav,'topics');
+ // Topics lives inside the Bible as of 2026-12-30, so the Bible is what is
+ // marked current — in the sidebar and in the phone's bottom bar alike.
+ assert.equal($('nav [aria-current="page"]')?.dataset.nav,'bible');
+ assert.equal($('.tabbar [aria-current="page"]')?.dataset.tab,'bible');
 
  input('topic-filter','worry');
  assert.equal(document.querySelectorAll('.topic-card').length,1);
@@ -52,7 +55,8 @@ test('the topics page lists all 40, filters by alias, and a topic page shows its
  await go('#topic/marriage');
  assert.match(text('main h1'),/Marriage/);
  assert.equal(document.title,'Marriage · My Life With Christ');
- assert.equal($('nav [aria-current="page"]')?.dataset.nav,'topics','a topic page is part of Topics in the navigation');
+ // A topic page belongs to the Bible now, the same as the topics list.
+ assert.equal($('nav [aria-current="page"]')?.dataset.nav,'bible','a topic page is part of the Bible in the navigation');
  const marriage=topicsById.get('marriage');
  assert.equal(document.querySelectorAll('.passage-card').length,marriage.refs.length);
  assert.match(text('.passage-card h3'),/Genesis 2:18-25/);

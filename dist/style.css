@@ -191,3 +191,105 @@ h2 .count { font: 13px var(--sans); color: var(--muted); }
 .passage-nav .eyebrow { margin-bottom: 2px; }
 .filed-under { margin: -8px 0 16px; }
 @media (max-width: 650px) { .passage-nav { grid-template-columns: 1fr; } .passage-nav a.next { text-align: left; align-items: flex-start; } }
+
+/* ---------------------------------------------------------------------------
+   The bottom bar, on phones, and the sidebar's "More" group everywhere else.
+
+   The owner's layout of 2026-12-30, the same in both editions: four places a
+   person goes — Home, Write, My Journal, Bible — and everything else behind
+   More. Topics moved inside the Bible, where it is a way in rather than a
+   destination of its own.
+
+   The bar is in the markup at every width and this decides where it is seen,
+   so there is one answer to "is this a phone" rather than one here and
+   another in JavaScript.
+   --------------------------------------------------------------------------- */
+.nav-action {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 12px 13px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  text-align: left;
+  font-size: 13px;
+  color: inherit;
+  margin: 3px 0;
+  min-height: 45px;
+}
+.nav-action:hover { background: #e4e8dc; }
+.nav-action > span:first-child { font-size: 19px; width: 21px; text-align: center; line-height: 1; }
+
+.tabbar { display: none; }
+
+@media (max-width: 650px) {
+  /* The sidebar keeps the brand and gives up the links: a horizontal
+     scroller of eleven destinations and a fixed bar of five would be two
+     navigations for one page. */
+  .sidebar nav { display: none; }
+  .tabbar {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 30;
+    background: var(--white);
+    border-top: 1px solid var(--line);
+    /* The home indicator on a modern phone sits over the last ~34px. */
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+  .tabbar a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 56px;
+    padding: 7px 2px;
+    text-decoration: none;
+    font-size: 10px;
+    line-height: 1.2;
+    text-align: center;
+    color: var(--muted);
+  }
+  .tabbar a > span:first-child { font-size: 18px; line-height: 1; }
+  .tabbar a[aria-current] { color: var(--green); font-weight: 650; }
+  /* Room for the bar, so the last line of a page is never under it. */
+  main { padding-bottom: calc(80px + env(safe-area-inset-bottom, 0)); }
+  .footer { padding-bottom: calc(26px + 56px + env(safe-area-inset-bottom, 0)); }
+  .toast { bottom: calc(25px + 56px + env(safe-area-inset-bottom, 0)); }
+}
+
+/* The More page: one row per destination, each a real target.
+   Measured by the browser QA sweep, which caught the first version of these
+   rows at 18px tall — a link with no box is not a tap target. */
+.more-list { display: grid; gap: 10px; margin: 6px 0 22px; }
+.more-row {
+  display: flex;
+  gap: 15px;
+  align-items: flex-start;
+  width: 100%;
+  min-height: 64px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--white);
+  text-align: left;
+  text-decoration: none;
+  color: inherit;
+}
+.more-row:hover { background: #edeedf; border-color: #aab5a4; }
+.more-row .symbol { font: 21px var(--serif); color: #839270; line-height: 1.2; width: 22px; text-align: center; }
+.more-row strong { display: block; font: 17px var(--serif); color: var(--ink); margin-bottom: 3px; }
+.more-row small { display: block; font-size: 12px; color: var(--muted); line-height: 1.6; }
+
+/* Topics, at the top of the Bible. */
+.topics-doorway { margin: -4px 0 22px; }
+.topics-doorway a { font-weight: 650; text-underline-offset: 4px; }
+.topics-doorway .small-note { display: block; margin-top: 4px; }
+
+/* The Florida notice, set apart from the words that precede it. */
+.disclosure { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 20px; }
+.disclosure p { margin-bottom: 8px; }
