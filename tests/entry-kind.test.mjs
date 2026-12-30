@@ -68,6 +68,12 @@ function input(id, value) {
   el.value = value;
   el.dispatchEvent(new w.Event('input', { bubbles: true }));
 }
+function click(selector) {
+  const el = $(selector);
+  assert.ok(el, 'missing ' + selector);
+  el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+}
+const text = (selector) => $(selector)?.textContent ?? '';
 function setKind(value) {
   const kind = $('#kind');
   assert.ok(kind, 'no kind control');
@@ -101,8 +107,47 @@ test('a sermon offers speaker and series; a prayer does not', async () => {
   assert.equal($('#speaker'), null, 'a prayer should not ask for a speaker');
   assert.equal($('#sermonSeries'), null, 'a prayer should not ask for a series');
 
-  // The link field is general — only its label is sermon-specific.
-  assert.ok($('#link'), 'the link field belongs to every kind');
+  // The link waits behind "Add more" on a prayer, with everything else that
+  // is not the one box and a few facts. It is not taken away.
+  assert.equal($('#link'), null, 'a prayer leads with the link field');
+  assert.ok($('[data-action="write-expand"]'), 'a prayer offers no way to add more');
+
+  click('[data-action="write-expand"]');
+  await waitFor(() => $('#link'), 'the link after Add more');
+  assert.ok($('#speaker'), 'Add more did not bring back the speaker');
+  // One button, not a field-by-field reveal.
+  assert.equal($('[data-action="write-expand"]').textContent.trim(), 'Fewer fields');
+});
+
+test('a prayer leads with the prayer box, and the cursor is in it', async () => {
+  await go('#write/prayer');
+  const boxes = [...w.document.querySelectorAll('#entry-form textarea')].map((t) => t.id);
+  // One box, and it is the one they came for.
+  assert.deepEqual(boxes, ['prayer']);
+  assert.equal(w.document.activeElement?.id, 'prayer', 'the cursor is not in the prayer box');
+
+  // And the fields a prayer does keep.
+  for (const id of ['kind', 'date', 'title', 'mainScripture', 'forDescendants'])
+    assert.ok(w.document.getElementById(id), 'a prayer lost ' + id);
+  assert.ok($('#topic-chips'), 'a prayer has no topics');
+  assert.match($('label[for="prayer"]')?.textContent || '', /My prayer/);
+  // Helper text that fits the kind.
+  assert.ok(!text('#entry-form').includes('What was taught'), 'a prayer is asked what was taught');
+});
+
+test('a reflection leads with the reflection box', async () => {
+  await go('#write/reflection');
+  const boxes = [...w.document.querySelectorAll('#entry-form textarea')].map((t) => t.id);
+  assert.deepEqual(boxes, ['reflection']);
+  assert.equal(w.document.activeElement?.id, 'reflection');
+});
+
+test('sermon notes keep every field', async () => {
+  await go('#write/sermon');
+  for (const id of ['speaker', 'sermonSeries', 'link', 'tags', 'notes', 'reflection', 'prayer'])
+    assert.ok(w.document.getElementById(id), 'a sermon lost ' + id);
+  assert.equal($('[data-action="write-expand"]'), null, 'a sermon was given an Add more button');
+  assert.ok($('#topic-chips'), 'a sermon has no topics');
 });
 
 test('a field with something in it is never hidden, and never wiped', async () => {
@@ -152,6 +197,51 @@ test('writing already typed survives a kind change', async () => {
 
   assert.equal($('#notes').value, 'ZZKIND fictional notes');
   assert.equal($('#title').value, 'ZZKIND title');
+});
+
+test('tags and reference notes are not wiped by a sheet that does not carry them', async () => {
+  /*
+    The same staged situation as the test below, for the two fields that had no
+    guard at all.
+
+    It has to be staged for the same reason: a field holding words always
+    shows, so the UI never reaches this path. `tags` read its value unguarded,
+    so the first sheet that did not carry the box wrote an empty list over
+    somebody's tags; the reference rows were rebuilt from the DOM on every
+    collect, so a sheet without that section replaced every reference note with
+    nothing. Neither could happen while every field was on every kind, and both
+    were one condition away from happening — which is now.
+  */
+  await go('#write/sermon');
+  input('title', 'ZZHIDDEN keeps what it holds');
+  input('tags', 'grace, patience');
+
+  click('[data-action="add-reference"]');
+  const row = await waitFor(() => $('[data-reference-row]'), 'a reference row');
+  row.querySelector('input').value = 'Romans 8:28';
+  row.querySelector('input').dispatchEvent(new w.Event('input', { bubbles: true }));
+
+  // Taken out of the form the way a condition would take them out.
+  $('#tags').closest('.field').remove();
+  $('#reference-list').closest('section').remove();
+  assert.equal($('#tags'), null, 'the tags field was not actually removed');
+  assert.equal($('[data-reference-row]'), null, 'the reference rows were not actually removed');
+
+  // Any input collects the form, which is where the erasure happened.
+  input('title', 'ZZHIDDEN keeps what it holds, still');
+
+  const draft = await waitFor(
+    async () => (await (await import('../dist/storage.js')).all('drafts'))
+      .find((d) => d.form?.title === 'ZZHIDDEN keeps what it holds, still'),
+    'the draft',
+  );
+  // The draft stores the typed string, which is what the box carried.
+  assert.match(draft.form.tagsText ?? '', /grace/, 'a sheet without the box wiped the tags');
+  assert.match(draft.form.tagsText ?? '', /patience/);
+  assert.ok(
+    JSON.stringify(draft.form).includes('Romans 8:28'),
+    'a sheet without the section wiped the reference note',
+  );
 });
 
 test('a field removed from the form does not erase what the entry already holds', async () => {

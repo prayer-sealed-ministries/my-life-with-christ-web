@@ -117,9 +117,22 @@ test('clearing the box clears the filing too', async () => {
   input('title', 'ZZTITLE clearing');
   input('mainScripture', '');
 
+  /*
+    Wait for the draft that reflects the EDIT, not merely one with this title.
+
+    Every keystroke queues a save, so "a draft with this title" can be the one
+    written before the reference box was touched. Under load that is the one
+    found, and the assertion then describes a draft that was never going to
+    say anything else.
+  */
   const draft = await waitFor(
-    async () => (await db.all('drafts')).find((d) => d.form?.title === 'ZZTITLE clearing'),
-    'the draft',
+    async () =>
+      (await db.all('drafts')).find(
+        (d) =>
+          d.form?.title === 'ZZTITLE clearing' &&
+          (d.form.scriptureRefs ?? []).join('') === '',
+      ),
+    'the draft with the reference cleared',
   );
   const anchors = (draft.form.anchors || []).filter((a) => a?.kind === 'scripture');
   assert.deepEqual(anchors, [], 'the filing survived an emptied reference');
@@ -132,8 +145,13 @@ test('typing over it drops the old filing', async () => {
   input('mainScripture', 'Romans 8:28-30');
 
   const draft = await waitFor(
-    async () => (await db.all('drafts')).find((d) => d.form?.title === 'ZZTITLE retyped'),
-    'the draft',
+    async () =>
+      (await db.all('drafts')).find(
+        (d) =>
+          d.form?.title === 'ZZTITLE retyped' &&
+          JSON.stringify(d.form.scriptureRefs ?? []).includes('Romans 8:28-30'),
+      ),
+    'the draft with the new reference',
   );
   const anchors = (draft.form.anchors || []).filter((a) => a?.kind === 'scripture');
   assert.deepEqual(anchors, [], 'the old passage stayed filed under a different reference');

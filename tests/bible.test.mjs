@@ -104,7 +104,10 @@ test('“Write about this passage” files an entry under the passage, and the p
  assert.ok($('#entry-form'));
  assert.equal($('#mainScripture').value,'Ruth 1:1-5','Main Scripture is seeded from the passage');
  assert.match(text('.filed-under'),/Filed under Ruth 1:1-5/);
- input('title','Fictional: on Naomi');input('notes','Fictional notes on Ruth');
+ // A passage entry starts as a Reflection, so the main box is the
+ // reflection one — a prayer and a reflection no longer carry a notes box
+ // unless something is in it.
+ input('title','Fictional: on Naomi');input('reflection','Fictional notes on Ruth');
  await submit('entry-form',()=>w.location.hash.startsWith('#entry/')&&$('article.writing-sheet'));
  const e=await entryWhere(x=>x.title==='Fictional: on Naomi','the saved entry');
  assert.deepEqual(e.anchors,[{kind:'scripture',book:'ruth',chapterStart:1,verseStart:1,chapterEnd:1,verseEnd:5,outlineEntryId:'ruth-1-1-5'}],'the app’s own anchor, with the heading id as an enhancement');
