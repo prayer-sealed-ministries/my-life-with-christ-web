@@ -195,10 +195,16 @@ export async function unprotect(raw,pass){
  catch{throw Error('Could not unlock this file. Check the password and that the file is complete.');}
 }
 // Readable copies are for sharing. Private fields require an explicit inclusion choice.
-export function markdown(entry,{reflection=false,prayer=false,provided=true}={}){
+export function markdown(entry,{reflection=false,prayer=false,provided=true,passageHeading=''}={}){
  const {main,references}=scriptureOf(entry);
  const parts=['# '+(entry.title||'Untitled entry'),'',entry.date+' · '+KINDS[entry.kind],''];
- if(main)parts.push('Main Scripture: '+main);
+ /*
+   The passage's heading is looked up by the caller and handed in, because this
+   module has no Scripture data and should not acquire any. Nothing is stored:
+   a readable copy simply says "The Seventh Day — Genesis 2:1-3" where the
+   entry is filed under a passage that has a heading.
+ */
+ if(main)parts.push('Main Scripture: '+(passageHeading||main));
  for(const link of entry.links||[])if(isObject(link)&&typeof link.url==='string')parts.push('Link: '+link.url+(link.capturedTitle||link.label?' — '+(link.capturedTitle||link.label):''));
  if(main||(entry.links||[]).length)parts.push('');
  // Reference notes are the reader's own words about other passages, so they travel with My notes rather than behind a private-field choice.
