@@ -51,7 +51,11 @@ function status(message,error=false){const el=document.querySelector('#save-stat
 const saver=createSaveQueue(state=>{pending=state.pending;saveError=state.failed;status(pending?'Saving on this device…':saveError?'Not saved — download your draft before leaving.':'Draft saved on this device',!pending&&saveError);},showError);
 function enqueue(task){queue=saver.enqueue(task);return queue;}
 async function refresh(){({entries,drafts,packs,settings}=await db.readSnapshot());entries.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));drafts.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));document.querySelector('#entry-count').textContent=entries.length||'';}
-function breadcrumbs(page,label,trail=[]){const parts=[['Home','#home'],...trail];if(page==='entry'||page==='write')parts.push(['My Journal','#journal']);if(page==='format')parts.push(['Sermon Pack builder','#church']);if(page==='topic')parts.push(['Topics','#topics']);if(page!=='home')parts.push([label||navLabels[page]||'Home',null]);document.querySelector('#breadcrumbs').innerHTML=parts.map(([t,url],i)=>(i?'<span aria-hidden="true">/</span>':'')+(url&&i<parts.length-1?`<a href="${url}">${esc(t)}</a>`:`<span aria-current="page">${esc(t)}</span>`)).join('');
+function breadcrumbs(page,label,trail=[]){const parts=[['Home','#home'],...trail];
+ /* An entry belongs to My Journal. Write does not, since 2026-12-30: it is
+    one of the four places of its own, and a trail saying otherwise offers a
+    step back to somewhere the reader did not come from. */
+ if(page==='entry')parts.push(['My Journal','#journal']);if(page==='format')parts.push(['Sermon Pack builder','#church']);if(page==='topic')parts.push(['Topics','#topics']);if(page!=='home')parts.push([label||navLabels[page]||'Home',null]);document.querySelector('#breadcrumbs').innerHTML=parts.map(([t,url],i)=>(i?'<span aria-hidden="true">/</span>':'')+(url&&i<parts.length-1?`<a href="${url}">${esc(t)}</a>`:`<span aria-current="page">${esc(t)}</span>`)).join('');
  /*
    Which navigation item is "here", in both navigations.
 

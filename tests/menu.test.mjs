@@ -122,6 +122,23 @@ test('the bar says where the reader is, including for the pages behind More', as
   }
 });
 
+test('the trail does not offer a step back to somewhere nobody came from', async () => {
+  await go('#write');
+  const crumbs = [...w.document.querySelectorAll('#breadcrumbs a, #breadcrumbs span')]
+    .map(text)
+    .filter((c) => c !== '/');
+  assert.deepEqual(crumbs, ['Home', 'Write'], `trail was ${crumbs.join(' ')}`);
+
+  // An entry still belongs to My Journal, which is where it is listed.
+  await go('#journal');
+  const entry = w.document.querySelector('a[href^="#entry/"]');
+  if (entry) {
+    await go(entry.getAttribute('href'));
+    const trail = [...w.document.querySelectorAll('#breadcrumbs a')].map(text);
+    assert.ok(trail.includes('My Journal'), `an entry's trail was ${trail.join(' ')}`);
+  }
+});
+
 test('Topics is inside the Bible, where it can be seen on arrival', async () => {
   await go('#bible');
   const doorway = $('.topics-doorway a[href="#topics"]');
