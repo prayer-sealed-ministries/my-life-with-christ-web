@@ -51,6 +51,9 @@ const slug = (heading) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
+/** The facts in the header that have a place of their own on the page. */
+const PLACED = ['Published by', 'Contact', 'Covers', 'Last updated'];
+
 /**
  * Parse exactly the constructs this policy uses, and refuse anything else.
  *
@@ -144,7 +147,7 @@ export function parse(markdown) {
 
   if (!doc.title) throw new Error('no h1 heading');
   if (!seenRule) throw new Error('no horizontal rule, so the metadata was never closed');
-  for (const key of ['Published by', 'Contact', 'Covers', 'Last updated']) {
+  for (const key of PLACED) {
     if (!doc.meta.has(key)) throw new Error(`the metadata has no "${key}"`);
   }
   return doc;
@@ -175,6 +178,13 @@ export function render(markdown) {
     .filter(Boolean)
     .join('\n');
 
+  // Anything else the header says is printed as it stands. A line nobody had
+  // planned for, such as "Not released yet", was once left out without a word.
+  const notes = [...doc.meta]
+    .filter(([key]) => !PLACED.includes(key))
+    .map(([key, value]) => `<p><strong>${inline(key)}:</strong> ${inline(value)}</p>\n`)
+    .join('');
+
   const updated = doc.meta.get('Last updated');
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><meta name="description" content="How My Life With Christ and its web companion treat what you write: no server, no account, and nothing that reaches us."><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><title>Privacy Policy — My Life With Christ</title><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
@@ -183,7 +193,7 @@ export function render(markdown) {
 <main id="main" tabindex="-1">
 <div class="page-head"><div><p class="eyebrow">${inline(doc.meta.get('Published by'))}</p><h1>${inline(heading)}</h1><p class="intro">Covers ${inline(doc.meta.get('Covers'))}</p></div><p class="date-label">LAST UPDATED<br>${inline(updated).toUpperCase()}</p></div>
 <div class="prose">
-${body}
+${notes}${body}
 </div>
 </main>
 <footer class="footer"><span>${inline(doc.meta.get('Published by'))} <span class="footer-dot">·</span> Last updated ${inline(updated)}</span><a href="index.html#privacy">Backup &amp; Export</a></footer></div>
