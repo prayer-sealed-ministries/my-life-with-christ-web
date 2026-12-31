@@ -186,7 +186,7 @@ export function render(markdown) {
 ${body}
 </div>
 </main>
-<footer class="footer"><span>${inline(doc.meta.get('Published by'))} <span class="footer-dot">·</span> Last updated ${inline(updated)}</span><a href="index.html#privacy">Storage &amp; backups</a></footer></div>
+<footer class="footer"><span>${inline(doc.meta.get('Published by'))} <span class="footer-dot">·</span> Last updated ${inline(updated)}</span><a href="index.html#privacy">Backup &amp; Export</a></footer></div>
 </body></html>
 `;
   return { html, doc };

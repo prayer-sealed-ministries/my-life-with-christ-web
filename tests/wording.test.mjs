@@ -74,3 +74,28 @@ test('and the content policy backs those claims up', () => {
     `the page references an external origin: ${origins.join(', ')}`,
   );
 });
+
+/**
+ * The backup has one name, and it is the app's name for it.
+ *
+ * It wore three at once on 2026-12-31: the menu row said "Privacy & storage",
+ * the page it opened said "Storage & backups", and the button on that page
+ * said "Export journal backup" — while the app called the same thing "Backup
+ * & Export". Somebody told to take a backup had to recognise all four.
+ */
+test('the backup destination is called Backup & Export wherever a reader meets it', () => {
+  // The sidebar on a wide screen, and the phone's More page, both from index.html
+  // and app.js respectively.
+  assert.match(html, /Backup &amp; Export/, 'the sidebar does not offer it by name');
+  assert.match(app, /'#privacy','[^']*','Backup &amp; Export'/, 'the More page does not list it by name');
+  assert.match(app, /head\('YOUR WORDS STAY WITH YOU','Backup &amp; Export'/, 'the page heading does not say it');
+  assert.match(app, /privacy:'Backup & Export'/, 'the breadcrumb does not say it');
+  // Help names it too, and says why a copy matters.
+  assert.match(app, /<a href="#privacy">Backup &amp; Export<\/a> downloads everything in this browser/, 'Help does not explain it');
+
+  // The retired labels, by name, so "we added the new one" cannot pass while
+  // the old ones are still on screen.
+  assert.doesNotMatch(app, /Privacy &(amp;)? storage/, 'the retired menu label is still used');
+  assert.doesNotMatch(app, /Storage &(amp;)? backups/, 'the retired page heading is still used');
+  assert.doesNotMatch(html, /Privacy &amp; storage/, 'the retired menu label is still in the sidebar');
+});
