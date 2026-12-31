@@ -34,9 +34,110 @@ export const ENTRY_KINDS = [
 type Unlisted = Exclude<EntryKind, (typeof ENTRY_KINDS)[number]>;
 export type AllKindsListed = Unlisted extends never ? true : Unlisted;
 
-/** The word shown for each kind where there is room for the full name. */
+/**
+ * The kinds a reader can CHOOSE, which is a shorter list than the kinds that
+ * exist.
+ *
+ * Three, by the owner's decision: a sermon note, a prayer, a reflection. Bible
+ * reading and Letter are no longer offered — in practice a Bible reading is a
+ * reflection on a passage, and a letter is a reflection addressed to somebody.
+ * Five choices in a dropdown on a phone, during a service, is four decisions
+ * too many before the first word.
+ *
+ * Retired as CHOICES, and nothing more than that. This is deliberately not the
+ * treatment `RETIRED_ENTRY_KINDS` gives `service`, which no longer exists at
+ * all and is mapped onto `sermon` on the way in. `reading` and `letter` remain
+ * real kinds:
+ *
+ * - `ENTRY_KINDS` still lists them, so `isEntryKind` still accepts them from a
+ *   hash somebody bookmarked and from an archive written any time since this
+ *   app shipped. A journal that round-trips must come back as what it was.
+ * - An entry that IS one keeps saying so, in the timeline, in search, in the
+ *   export and in the editor's own dropdown — see `kindChoices` below. Nobody's
+ *   Bible reading silently becomes a reflection because the menu got shorter.
+ *
+ * The inheritance promise is the reason for the distinction. A kind is part of
+ * what somebody wrote down; taking one away from entries that already carry it
+ * would be editing their record to tidy a menu.
+ */
+export const OFFERED_ENTRY_KINDS = [
+  'sermon',
+  'prayer',
+  'reflection',
+] as const satisfies readonly EntryKind[];
+
+/**
+ * The kinds to show in a chooser, given what the entry already is.
+ *
+ * Always the offered three — plus the entry's own kind when that is no longer
+ * offered, in its original place in the canonical order. Without that, opening
+ * an old Bible reading would show a dropdown whose value matched no option: a
+ * `<select>` with no matching option displays the first one, so the screen
+ * would say "Sermon" about an entry that is not one, and the next save would
+ * make it true.
+ *
+ * `undefined` is for a new entry, which can only be one of the three.
+ */
+export function kindChoices(current?: EntryKind | null): readonly EntryKind[] {
+  if (!current || (OFFERED_ENTRY_KINDS as readonly EntryKind[]).includes(current)) {
+    return OFFERED_ENTRY_KINDS;
+  }
+  return ENTRY_KINDS.filter(
+    (kind) => kind === current || (OFFERED_ENTRY_KINDS as readonly EntryKind[]).includes(kind),
+  );
+}
+
+/**
+ * The same kinds, as the name of a collection.
+ *
+ * A tab gathers things, so it is plural: "Prayers", not "Prayer". The label
+ * above is the name of one entry's type and reads wrong over a list, and the
+ * counting words below are for sentences — three jobs that looked like one
+ * until a tab strip needed all three.
+ */
+export const KIND_TAB_LABELS: Record<EntryKind, string> = {
+  sermon: 'Sermon Notes',
+  reading: 'Bible readings',
+  prayer: 'Prayers',
+  reflection: 'Reflections',
+  letter: 'Letters',
+};
+
+/**
+ * The words shown for each kind where there is room for the full name.
+ *
+ * "Sermon Notes" rather than "Sermon", by the owner's decision on 2026-12-30:
+ * what somebody writes on a Sunday is a set of notes about a sermon, not the
+ * sermon itself, and the shorter word invited the reading that the app wanted
+ * the preaching rather than the listening.
+ *
+ * DISPLAY ONLY. The stored value is still `sermon`, in every entry, in every
+ * archive ever exported, and in `?kind=` on a link somebody bookmarked. A
+ * label is what a reader sees; a kind is what the record says.
+ *
+ * These are type NAMES, not counting words — "Sermon Notes" is what a chip
+ * says, and `KIND_COUNT_WORDS` in `src/export/context.ts` is what "7 sermon
+ * notes" is built from. One map doing both produced "7 sermon notess".
+ */
+/**
+ * The same kinds, as words to count with.
+ *
+ * Separate from the labels above because a type NAME and a counting word are
+ * different things: a chip says "Sermon Notes", and a summary says "7 sermon
+ * notes" or "1 sermon note". The README builds its sentence by appending an
+ * "s" to a lower-cased label, which turned "Sermon Notes" into "sermon notess"
+ * the moment the label grew a plural of its own.
+ */
+export const KIND_COUNT_WORDS: Record<EntryKind, { one: string; many: string }> = {
+  sermon: { one: 'sermon note', many: 'sermon notes' },
+  reading: { one: 'reading', many: 'readings' },
+  prayer: { one: 'prayer', many: 'prayers' },
+  reflection: { one: 'reflection', many: 'reflections' },
+  letter: { one: 'letter', many: 'letters' },
+};
+
 export const ENTRY_KIND_LABELS: Record<EntryKind, string> = {
-  sermon: 'Sermon',
+  sermon: 'Sermon Notes',
   reading: 'Bible reading',
   prayer: 'Prayer',
   reflection: 'Reflection',
