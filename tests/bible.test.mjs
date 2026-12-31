@@ -30,6 +30,30 @@ const entryWhere=(predicate,description)=>waitFor(async()=>(await db.all('entrie
 const sections=await loadSections();
 const ruth=sections.segmentsForBook('ruth');
 
+
+/*
+  Open the "Add passage" picker, where Main Scripture lives.
+
+  The owner's rule of 2026-12-31 put it behind a button so the writing box is
+  on the first screen. What is inside it did not change.
+*/
+async function openAboutPassage(){
+ if($('#mainScripture'))return;
+ const opener=$('[data-action="about-passage"]');
+ if(!opener)return;
+ opener.dispatchEvent(new w.MouseEvent('click',{bubbles:true,cancelable:true}));
+ await waitFor(()=>$('#mainScripture'),'the passage picker');
+}
+
+
+/* The topic list waits behind "Add topic" since 2026-12-31. */
+async function openAboutTopic(){
+ if($('#topic-choice'))return;
+ if(!$('[data-action="about-topic"]'))return;
+ click('[data-action="about-topic"]');
+ await waitFor(()=>$('#topic-choice'),'the topic list');
+}
+
 test('the Bible page lists every book with counts and filters by name',async()=>{
  await go('#bible');
  assert.equal(document.querySelectorAll('main h1').length,1);
@@ -102,8 +126,10 @@ test('“Write about this passage” files an entry under the passage, and the p
  const button=$('.page-head a.btn.primary');assert.equal(button.getAttribute('href'),'#write/passage/ruth/ruth-1-1-5');
  await go('#write/passage/ruth/ruth-1-1-5');
  assert.ok($('#entry-form'));
+ await openAboutPassage();
  assert.equal($('#mainScripture').value,'Ruth 1:1-5','Main Scripture is seeded from the passage');
- assert.match(text('.filed-under'),/Filed under Ruth 1:1-5/);
+ // The passage shows as a tag in the row, with its title where there is one.
+ assert.match(text('.chip.passage-heading'),/Ruth 1:1-5/);
  // A passage entry starts as a Reflection, so the main box is the
  // reflection one — a prayer and a reflection no longer carry a notes box
  // unless something is in it.

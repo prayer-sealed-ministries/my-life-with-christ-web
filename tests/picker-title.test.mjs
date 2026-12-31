@@ -80,7 +80,7 @@ async function pickTitledGenesisPassage() {
   });
   assert.ok(titled, 'no titled passage in Genesis');
 
-  click('[data-action="pick-passage"][data-target="mainScripture"]');
+  (await openAboutPassage(), click('[data-action="pick-passage"][data-target="mainScripture"]'));
   await waitFor(() => $('#picker-book'), 'the picker');
   choose('#picker-book', 'genesis');
   await waitFor(() => $('#picker-passage')?.options.length > 1, 'Genesis passages');
@@ -91,9 +91,25 @@ async function pickTitledGenesisPassage() {
   return { segment: titled, reference, heading: `${S.segmentTitle(titled)} — ${reference}` };
 }
 
+
+/*
+  Open the "Add passage" picker, where Main Scripture lives.
+
+  The owner's rule of 2026-12-31 put it behind a button so the writing box is
+  on the first screen. What is inside it did not change.
+*/
+async function openAboutPassage(){
+ if($('#mainScripture'))return;
+ if(!$('[data-action="about-passage"]'))return;
+ click('[data-action="about-passage"]');
+ await waitFor(()=>$('#mainScripture'),'the passage picker');
+}
+
 test('the box holds the reference; the heading shows under it', async () => {
   await go('#write/sermon');
   const { reference, heading } = await pickTitledGenesisPassage();
+
+  await openAboutPassage();
 
   assert.equal($('#mainScripture').value, reference, 'the box should hold only the reference');
   assert.match($('#main').textContent, new RegExp(heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
@@ -102,12 +118,12 @@ test('the box holds the reference; the heading shows under it', async () => {
 test('a picked passage is filed exactly like "Write about this passage"', async () => {
   await go('#write/sermon');
   const { segment } = await pickTitledGenesisPassage();
-  const picked = $('.filed-under')?.textContent;
+  const picked = $('.chip.passage-heading')?.textContent;
   assert.ok(picked, 'no "Filed under" line after picking');
 
   // The same passage, reached the other way.
   await go(`#write/passage/genesis/${encodeURIComponent(segment.id)}`);
-  const viaRoute = $('.filed-under')?.textContent;
+  const viaRoute = $('.chip.passage-heading')?.textContent;
   assert.equal(picked, viaRoute, 'the two routes file the entry differently');
 });
 
@@ -115,6 +131,7 @@ test('clearing the box clears the filing too', async () => {
   await go('#write/sermon');
   await pickTitledGenesisPassage();
   input('title', 'ZZTITLE clearing');
+  await openAboutPassage();
   input('mainScripture', '');
 
   /*
@@ -142,6 +159,7 @@ test('typing over it drops the old filing', async () => {
   await go('#write/sermon');
   await pickTitledGenesisPassage();
   input('title', 'ZZTITLE retyped');
+  await openAboutPassage();
   input('mainScripture', 'Romans 8:28-30');
 
   const draft = await waitFor(
@@ -171,6 +189,7 @@ test('the heading survives save and reopen, and reaches a readable copy', async 
 
   // Reopened for editing.
   await go(`#write/edit/${saved.id}`);
+  await openAboutPassage();
   assert.equal($('#mainScripture').value, reference);
   assert.match($('#main').textContent, new RegExp(heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
 
