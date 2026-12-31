@@ -41,9 +41,9 @@ const NOT_FORM_FIELDS = ['tags','visibility','updatedAt','id','createdAt'];
 // The app's actual importer, type-stripped the same way core.test.mjs does it.
 const tmp = new URL('../.test-tmp/draft-contract/', import.meta.url);
 await mkdir(tmp, {recursive: true});
-for (const [src, out] of [['lib/entry-kinds.ts','entry-kinds.mjs'],['export/migrate.ts','migrate.mjs']]) {
+for (const [src, out] of [['lib/entry-kinds.ts','entry-kinds.mjs'],['lib/story.ts','story.mjs'],['export/migrate.ts','migrate.mjs']]) {
  const source = await readFile(new URL('../compat/src/' + src, import.meta.url), 'utf8');
- await writeFile(new URL(out, tmp), stripTypeScriptTypes(source).replace("'../lib/entry-kinds'", "'./entry-kinds.mjs'"));
+ await writeFile(new URL(out, tmp), stripTypeScriptTypes(source).replace("'../lib/entry-kinds'", "'./entry-kinds.mjs'").replace("'../lib/story'", "'./story.mjs'"));
 }
 const {migrateExport} = await import(new URL('migrate.mjs', tmp).href);
 

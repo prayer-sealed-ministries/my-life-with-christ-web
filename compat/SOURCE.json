@@ -2,7 +2,7 @@
   "//": "Generated and enforced. Run: npm run verify:app-compat",
   "purpose": "Records exactly which native-app material the companion carries, where it came from, and what the two sides agree about. compat/ is used by tests and is never served.",
   "nativeRepository": "prayer-sealed-ministries/my-life-with-christ",
-  "nativeSourceSha": "b725312a33061b5ef301c09a394d6be050243f68",
+  "nativeSourceSha": "292fe92bc742fa7e60a788bf67332ce8d0b02608",
   "previousNativeSourceSha": "8f3a58663c61d6c050893283489a4e3f58054584",
   "syncedOn": "2026-12-31",
   "interchange": {
@@ -26,11 +26,18 @@
       "sha256": "393d11bcd6296125b7e857813c0aa43aff65024957870ea6e0613491c9325cfc"
     },
     {
+      "companionPath": "compat/src/lib/story.ts",
+      "nativePath": "src/lib/story.ts",
+      "kind": "exact",
+      "why": "How one entry continues another, and what a loop is. Imported by the type-stripped app importer in tests.",
+      "sha256": "8e9297ce6c73fd764e307f15835f99702159069d1302f7ed6a51ecc2e3026a35"
+    },
+    {
       "companionPath": "compat/src/export/migrate.ts",
       "nativePath": "src/export/migrate.ts",
       "kind": "exact",
       "why": "The app's own journey-export importer. Companion tests run it as the compatibility oracle.",
-      "sha256": "5cd79edefac3075c4772e601928443f73538b9f132966653b4e3122ea8172dc1"
+      "sha256": "f8e3bac577d2103e451cd6bbd086243cb9f03796337becc08eaacc94c5d34fb3"
     },
     {
       "companionPath": "compat/src/export/fixtures.ts",

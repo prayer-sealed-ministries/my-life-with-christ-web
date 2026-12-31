@@ -10,9 +10,9 @@ import {indexedDB} from 'fake-indexeddb';
 globalThis.indexedDB=indexedDB;
 const db=await import('../dist/storage.js');
 await mkdir(new URL('../.test-tmp',import.meta.url),{recursive:true});
-for(const [src,out] of [['lib/entry-kinds.ts','entry-kinds.mjs'],['export/migrate.ts','migrate.mjs'],['export/fixtures.ts','fixtures.mjs']]){
+for(const [src,out] of [['lib/entry-kinds.ts','entry-kinds.mjs'],['lib/story.ts','story.mjs'],['export/migrate.ts','migrate.mjs'],['export/fixtures.ts','fixtures.mjs']]){
  const source=await readFile(new URL('../compat/src/'+src,import.meta.url),'utf8');
- await writeFile(new URL('../.test-tmp/'+out,import.meta.url),stripTypeScriptTypes(source).replace("'../lib/entry-kinds'","'./entry-kinds.mjs'"));
+ await writeFile(new URL('../.test-tmp/'+out,import.meta.url),stripTypeScriptTypes(source).replace("'../lib/entry-kinds'","'./entry-kinds.mjs'").replace("'../lib/story'","'./story.mjs'"));
 }
 const {migrateExport}=await import('../.test-tmp/migrate.mjs');
 const {ALL_ENTRIES}=await import('../.test-tmp/fixtures.mjs');

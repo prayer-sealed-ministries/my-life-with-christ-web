@@ -20,9 +20,9 @@ const sharedText = (entry, also = {}, options) => renderSharedText(buildSharedEn
 // The app's actual importer, type-stripped the same way the other suites do it.
 const tmp=new URL('../.test-tmp/scripture-contract/',import.meta.url);
 await mkdir(tmp,{recursive:true});
-for(const [src,out] of [['lib/entry-kinds.ts','entry-kinds.mjs'],['export/migrate.ts','migrate.mjs']]){
+for(const [src,out] of [['lib/entry-kinds.ts','entry-kinds.mjs'],['lib/story.ts','story.mjs'],['export/migrate.ts','migrate.mjs']]){
  const source=await readFile(new URL('../compat/src/'+src,import.meta.url),'utf8');
- await writeFile(new URL(out,tmp),stripTypeScriptTypes(source).replace("'../lib/entry-kinds'","'./entry-kinds.mjs'"));
+ await writeFile(new URL(out,tmp),stripTypeScriptTypes(source).replace("'../lib/entry-kinds'","'./entry-kinds.mjs'").replace("'../lib/story'","'./story.mjs'"));
 }
 const {migrateExport:appImport}=await import(new URL('migrate.mjs',tmp).href);
 /** Over the wire the way a file travels: JSON and back. */

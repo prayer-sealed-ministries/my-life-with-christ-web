@@ -195,11 +195,11 @@ async function main() {
   try {
     const tmp = resolve(ROOT, '.test-tmp/app-compat');
     await mkdir(tmp, { recursive: true });
-    for (const [src, out] of [['lib/entry-kinds.ts', 'entry-kinds.mjs'], ['export/migrate.ts', 'migrate.mjs']]) {
+    for (const [src, out] of [['lib/entry-kinds.ts', 'entry-kinds.mjs'], ['lib/story.ts', 'story.mjs'], ['export/migrate.ts', 'migrate.mjs']]) {
       const source = await readFile(resolve(ROOT, 'compat/src', src), 'utf8');
       await writeFile(
         resolve(tmp, out),
-        stripTypeScriptTypes(source).replace("'../lib/entry-kinds'", "'./entry-kinds.mjs'"),
+        stripTypeScriptTypes(source).replace("'../lib/entry-kinds'", "'./entry-kinds.mjs'").replace("'../lib/story'", "'./story.mjs'"),
       );
     }
     const { migrateExport } = await import(`file://${resolve(tmp, 'migrate.mjs')}`);
