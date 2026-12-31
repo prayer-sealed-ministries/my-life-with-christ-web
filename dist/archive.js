@@ -3,7 +3,7 @@ import {MAX_BYTES,parseJSON,validateJourney,sha256} from './core.js';
 export async function readJournalFile(bytes){
  if(bytes.length>MAX_BYTES)throw Error('Choose a file smaller than 16 MB.');
  if(bytes[0]!==0x50||bytes[1]!==0x4b)return validateJourney(parseJSON(new TextDecoder('utf-8',{fatal:true}).decode(bytes)));
- try{return await readArchive(bytes);}catch(e){throw Error('This archive could not be verified. Nothing was imported. '+e.message);}
+ try{return await readArchive(bytes);}catch(e){const failure=Error('This archive could not be verified. Nothing was imported. '+e.message);/* A browser that cannot unzip says nothing about the file. */if(typeof DecompressionStream!=='undefined')failure.name='ArchiveIntegrityError';throw failure;}
 }
 async function readArchive(bytes){
  const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),decoder=new TextDecoder('utf-8',{fatal:true});

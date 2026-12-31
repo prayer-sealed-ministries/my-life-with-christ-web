@@ -75,6 +75,20 @@
       "sha256": "e4d15b2ca2dfc80aa0fef74c5b3932514baf677b25effad90f4b6a09ca9238e0"
     },
     {
+      "companionPath": "compat/src/lib/book-aliases.ts",
+      "nativePath": "src/lib/book-aliases.ts",
+      "kind": "exact",
+      "why": "How the app reads a typed book name. tests/references.test.mjs runs it beside this edition's.",
+      "sha256": "75784eaa9d8ed16a905703009ec9dad981159b91e09e02c30c81e737d60d2d2a"
+    },
+    {
+      "companionPath": "compat/src/export/backup-report.ts",
+      "nativePath": "src/export/backup-report.ts",
+      "kind": "exact",
+      "why": "What Check my backup says about a file. tests/check-backup.test.mjs runs it beside this edition's.",
+      "sha256": "1cba2b201f73d5033aa95fe2841ea223a406d5015d578d63978dc9963a82f93a"
+    },
+    {
       "companionPath": "dist/kjv/books.js",
       "nativePath": "scripts/lib/books.mjs",
       "kind": "generated",

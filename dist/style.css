@@ -436,6 +436,24 @@ h2 .count { font: 13px var(--sans); color: var(--muted); }
 .story-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 16px; }
 .story-row .btn { padding-left: 0; padding-right: 0; min-height: 44px; }
 
+/* Every chapter, as a number to press. */
+.chapter-list { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 14px 0 28px; }
+.chapter-list a { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--white); text-decoration: none; font-variant-numeric: tabular-nums; }
+.chapter-list a:hover { background: #edeedf; border-color: #aab5a4; }
+#go-to-reference:empty { display: none; }
+
+/* Check my backup. */
+.check-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin: 18px 0; }
+.check-facts dt { font-size: 12px; color: var(--muted); }
+.check-facts dd { margin: 0; color: var(--ink); }
+.check-kinds { display: flex; flex-wrap: wrap; gap: 8px; }
+.check-sample { list-style: none; padding: 0; }
+.check-sample li { padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.check-sample small { display: block; color: var(--muted); font-size: 12px; }
+.check-notes { padding-left: 18px; }
+.check-notes li { margin-bottom: 8px; }
+#check-result:focus { outline: none; }
+
 /* Share: the switches, and the page as it prints. */
 .share-choices { border: 0; padding: 0; margin: 0 0 18px; }
 .share-choices legend { font-size: 12px; font-weight: 600; color: var(--ink); padding: 0; margin-bottom: 4px; }

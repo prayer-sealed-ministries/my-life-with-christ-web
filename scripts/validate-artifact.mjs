@@ -60,6 +60,8 @@ const REQUIRED_FILES = [
   'deleted.js',
   'story.js',
   'share.js',
+  'references.js',
+  'backup-report.js',
   'envelope-metadata.js',
   'save-queue.js',
   'scripture.js',
