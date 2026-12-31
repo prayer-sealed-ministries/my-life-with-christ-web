@@ -34,6 +34,15 @@ const entrySaved=()=>w.location.hash.startsWith('#entry/')&&$('article.writing-s
 const draftWhere=(predicate,description)=>waitFor(async()=>(await db.all('drafts')).find(predicate),description);
 const entryWhere=(predicate,description)=>waitFor(async()=>(await db.all('entries')).find(predicate),description);
 
+
+/* The topic list waits behind "Add topic" since 2026-12-31. */
+async function openAboutTopic(){
+ if($('#topic-choice'))return;
+ if(!$('[data-action="about-topic"]'))return;
+ click('[data-action="about-topic"]');
+ await waitFor(()=>$('#topic-choice'),'the topic list');
+}
+
 test('the topics page lists all 40, filters by alias, and a topic page shows its passages with the King James text',async()=>{
  await go('#topics');
  assert.equal(document.querySelectorAll('main h1').length,1);
@@ -82,11 +91,11 @@ test('“Write about” files a new entry under the topic; topics can be added a
  assert.equal($('#topic-chips').closest('details'),null,'topics are inside a disclosure');
  input('title','Fictional: on marriage');input('reflection','Fictional notes');
 
- click('[data-action="add-topic"]');
+ (await openAboutTopic(), click('[data-action="add-topic"]'));
  await waitFor(()=>text('#form-error'),'the choose-a-topic refusal');
  assert.match(text('#form-error'),/Choose a topic/);
 
- $('#topic-choice').value='forgiveness';click('[data-action="add-topic"]');
+ $('#topic-choice').value='forgiveness';(await openAboutTopic(), click('[data-action="add-topic"]'));
  assert.deepEqual([...document.querySelectorAll('#topic-chips .chip')].map(c=>c.textContent.replace('✕','').trim()),['Marriage','Forgiveness']);
  assert.equal($('#topic-choice').value,'','the chooser is ready for the next topic');
  const d=await draftWhere(x=>x.form.title==='Fictional: on marriage'&&x.form.anchors.length===2,'the draft to hold two topics');
@@ -119,7 +128,7 @@ test('“Write about” files a new entry under the topic; topics can be added a
  await db.put('entries',other);
  await go('#write/edit/'+other.id);
  assert.match(text('.writing-aside'),/Existing Scripture and book anchors are preserved/);
- $('#topic-choice').value='rest';click('[data-action="add-topic"]');
+ $('#topic-choice').value='rest';(await openAboutTopic(), click('[data-action="add-topic"]'));
  await submit('entry-form',()=>w.location.hash==='#entry/'+other.id&&$('article.writing-sheet'));
  const saved=await entryWhere(x=>x.id===other.id&&x.anchors.length===2,'the entry with the app’s anchor and a topic');
  assert.deepEqual(saved.anchors,[other.anchors[0],{kind:'topic',topicId:'rest'}]);

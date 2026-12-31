@@ -81,6 +81,15 @@ function setKind(value) {
   kind.dispatchEvent(new w.Event('change', { bubbles: true }));
 }
 
+
+/* The topic list waits behind "Add topic" since 2026-12-31. */
+async function openAboutTopic(){
+ if($('#topic-choice'))return;
+ if(!$('[data-action="about-topic"]'))return;
+ click('[data-action="about-topic"]');
+ await waitFor(()=>$('#topic-choice'),'the topic list');
+}
+
 test('writing about a passage starts as a Reflection', async () => {
   // It used to start a Bible reading. That kind is no longer one a reader can
   // choose, and starting a new entry as a kind the chooser does not offer is
@@ -89,7 +98,9 @@ test('writing about a passage starts as a Reflection', async () => {
   await go('#write/passage/ruth/ruth-1-1-5');
   assert.equal($('#kind').value, 'reflection');
   // And the passage it was started from is on the entry.
-  assert.match($('#main').textContent, /Filed under/);
+  // The passage shows as a tag beside "Add passage" now — the owner's rule of
+  // 2026-12-31 — rather than as a sentence under a field that is always open.
+  assert.match($('#main').textContent, /Ruth 1:1-5/);
 });
 
 test('writing about a topic starts as a Reflection', async () => {
@@ -134,19 +145,20 @@ test('the Main Scripture hint does not point at a hidden field', async () => {
     return field?.querySelector('.small-note, .hint, p')?.textContent ?? '';
   };
 
+  /*
+    Main Scripture lives inside the "Add passage" picker since 2026-12-31, so
+    the hint under it can no longer point at Reference notes or at "Add more":
+    by the time a reader can read it they have already asked for the picker.
+    It says what the field takes, and the picker's own button is underneath.
+  */
   await go('#write/prayer');
-  assert.equal(w.document.querySelector('#referenceNote0'), null, 'reference notes are on screen');
-  const folded = hintFor('mainScripture');
-  assert.match(folded, /Add more/, 'the hint does not say where other passages go');
-  assert.doesNotMatch(folded, /Reference notes/, 'the hint names a hidden field');
-
-  click('[data-action="write-expand"]');
-  await waitFor(() => $('#speaker'), 'the fields after Add more');
-  const opened = hintFor('mainScripture');
-  assert.match(opened, /Reference notes/, 'the hint stopped naming the field it can see');
-
-  await go('#write/sermon');
-  assert.match(hintFor('mainScripture'), /Reference notes/, 'a sermon lost the pointer');
+  assert.equal(w.document.querySelector('#mainScripture'), null, 'the field is on the sheet');
+  click('[data-action="about-passage"]');
+  await waitFor(() => $('#mainScripture'), 'the passage picker');
+  const hint = hintFor('mainScripture');
+  assert.match(hint, /By reference/, 'the hint does not say what the field takes');
+  assert.doesNotMatch(hint, /Reference notes/, 'the hint names a hidden field');
+  assert.ok($('[data-action="pick-passage"]'), 'the picker lost its browse button');
 });
 
 test('a prayer leads with the prayer box, and the cursor is in it', async () => {
@@ -157,7 +169,7 @@ test('a prayer leads with the prayer box, and the cursor is in it', async () => 
   assert.equal(w.document.activeElement?.id, 'prayer', 'the cursor is not in the prayer box');
 
   // And the fields a prayer does keep.
-  for (const id of ['kind', 'date', 'title', 'mainScripture', 'forDescendants'])
+  for (const id of ['kind', 'date', 'title', 'forDescendants'])
     assert.ok(w.document.getElementById(id), 'a prayer lost ' + id);
   assert.ok($('#topic-chips'), 'a prayer has no topics');
   assert.match($('label[for="prayer"]')?.textContent || '', /My prayer/);
@@ -196,12 +208,15 @@ test('a field with something in it is never hidden, and never wiped', async () =
 
 test('changing the kind keeps the passage the entry was started from', async () => {
   await go('#write/passage/ruth/ruth-1-1-5');
-  const before = $('.filed-under')?.textContent;
-  assert.ok(before, 'the passage was not filed under anything to begin with');
+  // The passage shows as a tag in the "What this entry is about" row since
+  // 2026-12-31, rather than as a "Filed under" sentence under a field.
+  const chips = () => [...w.document.querySelectorAll('#topic-chips .chip')].map((c) => c.textContent.trim());
+  const before = chips();
+  assert.ok(before.length, 'the passage was not filed under anything to begin with');
 
   setKind('prayer');
   assert.equal($('#kind').value, 'prayer');
-  assert.equal($('.filed-under')?.textContent, before, 'the passage link was lost');
+  assert.deepEqual(chips(), before, 'the passage was lost');
 });
 
 test('changing the kind keeps the topic the entry was started from', async () => {

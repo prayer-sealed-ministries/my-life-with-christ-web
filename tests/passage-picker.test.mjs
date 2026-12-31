@@ -82,7 +82,24 @@ function choose(sel, value) {
   el.dispatchEvent(new w.Event('change', { bubbles: true }));
 }
 /** Open the picker for a field and wait for a book's passages to arrive. */
+/*
+  Open the "Add passage" picker first, where the Main Scripture field lives.
+
+  The owner's rule of 2026-12-31 put it behind a button so that the box a
+  reader came to type in is on the first screen. Everything inside it — the
+  typed reference, the browse-by-book dialog — is unchanged, which is what
+  these tests are about.
+*/
+async function openAboutPassage() {
+  if ($('#mainScripture')) return;
+  const opener = $('[data-action="about-passage"]');
+  if (!opener) return;
+  click('[data-action="about-passage"]');
+  await waitFor(() => $('#mainScripture'), 'the passage picker');
+}
+
 async function pickFrom(buttonSel, bookId) {
+  if (buttonSel.includes('mainScripture')) await openAboutPassage();
   click(buttonSel);
   await waitFor(() => $('#picker-book'), 'the picker to open');
   choose('#picker-book', bookId);
@@ -120,6 +137,7 @@ test('picking a passage fills the reference in', async () => {
 
 test('opening and cancelling never touches what was typed', async () => {
   await go('#write/sermon');
+  await openAboutPassage();
   input('mainScripture', 'Romans 8:28-30');
 
   await pickFrom('[data-action="pick-passage"][data-target="mainScripture"]', 'psalms');
@@ -133,6 +151,7 @@ test('opening and cancelling never touches what was typed', async () => {
 test('a typed range the headings do not cover still saves', async () => {
   await go('#write/sermon');
   input('title', 'ZZPICK typed range');
+  await openAboutPassage();
   input('mainScripture', 'Romans 8:28-30');
   input('notes', 'ZZPICK notes');
 

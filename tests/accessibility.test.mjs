@@ -391,7 +391,7 @@ test('sermon and changed-journal review, conflict choices and invalid-file error
 
 test('long fictional titles are preserved as text across entry, draft, selection, preview and pack contexts', async () => {
   const checks = [
-    ['#home', '.recent-row strong'], ['#journal', '.entry-card h2'],
+    ['#home', '.recent-row strong'], ['#journal', '.entry-card strong'],
     ['#entry/' + entry.id, 'h1'], ['#transfer', '.selection-row span'],
     ['#church', '.pack-row strong'],
   ];

@@ -10,7 +10,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=d=>{if(!validDate(d))return d||'Undated';return new Date(d+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});};
 const title=e=>e.title||'Untitled '+(KINDS[e.kind]||'entry').toLowerCase();
 const splitRefs=s=>s.split(/[;\n]/).map(s=>s.trim()).filter(Boolean);
-let entries=[],drafts=[],packs=[],settings=[],editor=null,packEditor=null,review=null,protectedInput=null,pickPurpose='journal',queue=Promise.resolve(),pending=0,saveError=false,toastTimer,routeSerial=0,search='',kindFilter='all',journalTab='all',journalSort='newest',selecting=false,selected=new Set(),confirmingDelete=false,deletedBatch=null,journalError='',writeExpanded=false,topicFilter='',bookFilter='',sectionsReady=null,qrSVG='',currentHash=location.hash,packBase=undefined,dialogReturnFocus=null,dialogVersion=0,importReadVersion=0,storageState={supported:false,persisted:null},lastReceipt=null;
+let entries=[],drafts=[],packs=[],settings=[],editor=null,packEditor=null,review=null,protectedInput=null,pickPurpose='journal',queue=Promise.resolve(),pending=0,saveError=false,toastTimer,routeSerial=0,search='',kindFilter='all',journalTab='all',journalSort='newest',journalMenu=false,aboutPanel='',selecting=false,selected=new Set(),confirmingDelete=false,deletedBatch=null,journalError='',writeExpanded=false,topicFilter='',bookFilter='',sectionsReady=null,qrSVG='',currentHash=location.hash,packBase=undefined,dialogReturnFocus=null,dialogVersion=0,importReadVersion=0,storageState={supported:false,persisted:null},lastReceipt=null;
 const navLabels={home:'Home',journal:'My Journal',bible:'The Bible',topics:'Topics',topic:'Topic',transfer:'Move to My Life With Christ',import:'Bring in notes',church:'Sermon Pack builder',guide:'How it works',privacy:'Privacy & storage',entry:'Entry',write:'Write',format:'Open format',about:'About',support:'Support this ministry',more:'More'};
 function toast(message){const node=document.querySelector('#toast');node.textContent=message;node.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>node.hidden=true,5500);}
 function errorMessage(e){return e instanceof Error?e.message:'Something went wrong. Your existing writing has not been changed.';}
@@ -28,7 +28,7 @@ function linkLabel(kind){return kind==='sermon'?'Sermon link':'Link';}
  * to it is to replace it or take it away. The paste panel is the one place text
  * is typed here, and what it produces is provided notes, not notes.
  */
-function providedSection(e){const m=e.sourceMaterial;const facts=m?[m.speaker,m.date&&validDate(m.date)?fmt(m.date):'',m.filename===PASTED_SOURCE_FILENAME?'Pasted in':'Imported from '+m.filename].filter(Boolean).join(' · '):'';return `<section class="provided-notes" id="provided-notes" aria-labelledby="provided-heading">${m?`<div class="provided"><h2 id="provided-heading" class="sheet-heading" tabindex="-1">Provided notes${m.church?' · '+esc(m.church):''}</h2><small>${esc(facts)} · Not your own writing.</small><pre>${esc(m.body)}</pre><div class="actions"><button type="button" class="btn small" data-action="pick-provided">Replace from a file</button><button type="button" class="btn small" data-action="paste-provided">Replace by pasting</button><button type="button" class="btn small text danger" data-action="remove-provided">Remove provided notes</button></div></div>`:`<div class="provided-empty"><h2 id="provided-heading" class="sheet-heading" tabindex="-1">Sermon notes from your church or the preacher?</h2><p class="small-note">Bring them in as provided notes. They are kept apart from your own writing, under their own heading.</p><div class="actions"><button type="button" class="btn small" data-action="pick-provided">Import a file</button><button type="button" class="btn small" data-action="paste-provided">Paste notes</button></div></div>`}<div class="paste-panel" id="paste-panel" hidden>${plainTextarea('pasted-notes','Paste the sermon notes here','','Text or Markdown. These are kept as provided notes, not as your own.',6)}${field('pasted-source','Where these notes came from','','text','Optional. A church, a preacher, or a website — shown as “Provided by”.')}<div class="actions"><button type="button" class="btn primary small" data-action="use-pasted">Use these notes</button><button type="button" class="btn small" data-action="cancel-paste">Cancel</button></div></div></section>`;}
+function providedSection(e){const m=e.sourceMaterial;const facts=m?[m.speaker,m.date&&validDate(m.date)?fmt(m.date):'',m.filename===PASTED_SOURCE_FILENAME?'Pasted in':'Imported from '+m.filename].filter(Boolean).join(' · '):'';return `<section class="provided-notes" id="provided-notes" aria-labelledby="provided-heading">${m?`<div class="provided"><h2 id="provided-heading" class="sheet-heading" tabindex="-1">Provided notes${m.church?' · '+esc(m.church):''}</h2><small>${esc(facts)} · Not your own writing.</small><pre>${esc(m.body)}</pre><div class="actions"><button type="button" class="btn small" data-action="pick-provided">Replace from a file</button><button type="button" class="btn small" data-action="paste-provided">Replace by pasting</button><button type="button" class="btn small text danger" data-action="remove-provided">Remove provided notes</button></div></div>`:`<div class="provided-empty"><h2 id="provided-heading" class="sr-only" tabindex="-1">Sermon notes from your church or the preacher?</h2><div class="actions"><button type="button" class="btn small" data-action="pick-provided">Import notes</button><button type="button" class="btn small" data-action="paste-provided">Paste notes</button></div><p class="small-note tight-note">A church handout, kept apart from your own writing.</p></div>`}<div class="paste-panel" id="paste-panel" hidden>${plainTextarea('pasted-notes','Paste the sermon notes here','','Text or Markdown. These are kept as provided notes, not as your own.',6)}${field('pasted-source','Where these notes came from','','text','Optional. A church, a preacher, or a website — shown as “Provided by”.')}<div class="actions"><button type="button" class="btn primary small" data-action="use-pasted">Use these notes</button><button type="button" class="btn small" data-action="cancel-paste">Cancel</button></div></div></section>`;}
 function referenceRow(row,index){const n=index+1;return `<fieldset class="reference-row" data-reference-row><legend>Reference ${n}</legend>${field(`ref-${index}-reference`,`Scripture reference ${n}`,row.reference,'text',index===0?'e.g. Psalm 23, or Romans 8:28':'')}<p class="picker-row"><button type="button" class="btn small" data-action="pick-passage" data-target="ref-${index}-reference">Choose a passage<span class="sr-only"> for reference ${n}</span></button></p>${plainTextarea(`ref-${index}-note`,`Note on reference ${n}`,row.note,'What was said about this passage, in your own words.',3)}<button type="button" class="btn small text danger" data-action="remove-reference" data-index="${index}">Remove reference ${n}</button></fieldset>`;}
 function referenceList(rows){return rows.length?rows.map(referenceRow).join(''):'<p class="small-note" id="no-references">No reference notes yet. Add one for each passage the message turned to.</p>';}
 function renderReferences(){const list=document.querySelector('#reference-list');if(list)list.innerHTML=referenceList(editor.referenceRows);}
@@ -94,13 +94,21 @@ function journal(){const tabs=journalTabs();
     empty list with no way to tell whether their journal was empty or their
     filter was. */
  if(!tabs.some(t=>t.tab===journalTab))journalTab='all';
- const shown=journalTab==='drafts'?matchingDrafts():matchingEntries();return head('YOUR OWN WORDS','My Journal','Everything you have written, newest first.',newButton())
+ const shown=journalTab==='drafts'?matchingDrafts():matchingEntries();
+ /*
+   A heading and the way in, and nothing else above the list.
+
+   The eyebrow and the sentence under the title said what the list says by
+   being there, and on a phone they were part of why the first entry started
+   737px down. `tight` is the page-head without them.
+ */
+ return `<div class="page-head tight"><h1>My Journal</h1>${newButton()}</div>`
  +(lastReceipt?`<section class="notice" role="status"><h2>Import receipt</h2><p>${esc(receiptText(lastReceipt))}</p><button class="btn small" data-action="dismiss-receipt">Dismiss receipt</button></section>`:'')
  +(deletedBatch?`<section class="notice" role="status"><p><strong>${esc(deletedMessage(deletedBatch))}</strong> Undo is available until you reload or close this page.</p><div class="actions"><button class="btn primary small" data-action="undo-delete">Undo</button><button class="btn text small" data-action="dismiss-undo">Dismiss</button></div></section>`:'')
  +(journalError?`<p class="notice error" role="alert">${esc(journalError)}</p>`:'')
- +(entries.length||drafts.length?`<div class="tabs" role="group" aria-label="Show">${tabs.map(t=>`<a href="#journal" data-action="journal-tab" data-tab="${esc(t.tab)}" class="${t.tab===journalTab?'active':''}" aria-pressed="${t.tab===journalTab}">${esc(t.label)} (${t.count})</a>`).join('')}</div>`:'')
- +`<div class="filters"><div class="field"><label for="search">Search your journal</label><input id="search" type="search" value="${esc(search)}" placeholder="A title, Scripture reference, or a word…"></div><div class="field kind-filter"><label for="journal-sort">Sort</label><select id="journal-sort"><option value="newest" ${journalSort==='newest'?'selected':''}>Newest first</option><option value="oldest" ${journalSort==='oldest'?'selected':''}>Oldest first</option><option value="title" ${journalSort==='title'?'selected':''}>By title</option></select></div></div>`
- +(journalTab==='drafts'?'':`<div class="actions spaced">${selecting?(confirmingDelete?`<span class="small-note">Delete ${selected.size===1?'this entry':'these '+selected.size+' entries'}?</span><button class="btn danger small" data-action="confirm-delete">Yes, delete</button><button class="btn small" data-action="cancel-confirm">Keep them</button>`:`<button class="btn danger small" data-action="ask-delete" ${selected.size?'':'disabled'}>Delete${selected.size?' ('+selected.size+')':''}</button><button class="btn small" data-action="stop-selecting">Cancel</button><span class="small-note" role="status" aria-live="polite">${selected.size?selected.size+' selected.':'No entries selected.'}</span>`):`<button class="btn small" data-action="start-selecting" ${entries.length?'':'disabled'}>Select entries</button>`}</div>`)
+ +(entries.length||drafts.length?`<div class="tabs one-line" role="group" aria-label="Show">${tabs.map(t=>`<a href="#journal" data-action="journal-tab" data-tab="${esc(t.tab)}" class="${t.tab===journalTab?'active':''}" aria-pressed="${t.tab===journalTab}">${esc(t.label)} (${t.count})</a>`).join('')}</div>`:'')
+ +`<div class="journal-controls"><div class="field"><label for="search">Search your journal</label><input id="search" type="search" value="${esc(search)}" placeholder="A title, a reference, a word\u2026"></div><div class="field sort"><label for="journal-sort">Sort</label><select id="journal-sort"><option value="newest" ${journalSort==='newest'?'selected':''}>Newest first</option><option value="oldest" ${journalSort==='oldest'?'selected':''}>Oldest first</option><option value="title" ${journalSort==='title'?'selected':''}>By title</option></select></div>${journalTab==='drafts'||selecting?'':`<div class="journal-menu"><button class="btn small" data-action="journal-menu" aria-label="More actions" aria-expanded="${journalMenu?'true':'false'}" aria-controls="journal-menu-panel">\u22ef</button>${journalMenu?`<div class="menu-panel" id="journal-menu-panel" role="group" aria-label="More actions"><button class="btn small" data-action="start-selecting" ${entries.length?'':'disabled'}>Select entries</button></div>`:''}</div>`}</div>`
+ +(journalTab==='drafts'||!selecting?'':`<div class="actions spaced">${confirmingDelete?`<span class="small-note">Delete ${selected.size===1?'this entry':'these '+selected.size+' entries'}?</span><button class="btn danger small" data-action="confirm-delete">Yes, delete</button><button class="btn small" data-action="cancel-confirm">Keep them</button>`:`<button class="btn danger small" data-action="ask-delete" ${selected.size?'':'disabled'}>Delete${selected.size?' ('+selected.size+')':''}</button><button class="btn small" data-action="stop-selecting">Cancel</button><span class="small-note" role="status" aria-live="polite">${selected.size?selected.size+' selected.':'No entries selected.'}</span>`}</div>`)
  +`<p id="search-status" role="status" aria-live="polite" aria-atomic="true">${journalCountMessage(shown.length)}</p><div id="journal-results">${journalResults()}</div>`;}
 
 function deletedMessage(batch){const n=batch.entries.length;return n===1?'1 entry deleted.':n+' entries deleted.';}
@@ -117,7 +125,25 @@ function entryCard(e){
     link: a row that both opens an entry and ticks it is a row where the wrong
     one happens, and on a phone the two targets are millimetres apart. */
  if(selecting)return `<article class="entry-card"><label class="check"><input type="checkbox" data-action="toggle-entry" data-id="${esc(e.id)}" ${selected.has(e.id)?'checked':''}><span><strong>${esc(title(e))}</strong><small>${esc(KINDS[e.kind])} · ${esc(fmt(e.date))}</small></span></label></article>`;
- return `<article class="entry-card"><div class="entry-meta"><span class="pill">${esc(KINDS[e.kind])}</span><time datetime="${esc(e.date)}">${esc(fmt(e.date))}</time></div><h2><a href="#entry/${encodeURIComponent(e.id)}">${esc(title(e))}</a></h2>${(()=>{const t=passageTitleOf(mainAnchorOf(e),sectionsReady);return t?`<p class="entry-passage">${esc(t)}</p>`:'';})()}${topicIdsOf(e).length?`<div class="entry-topics">${topicIdsOf(e).map(id=>`<span class="pill">${esc(topicsById.get(id)?.name||id)}</span>`).join('')}</div>`:''}<p>${esc((e.notes||e.reflection||e.prayer||e.sourceMaterial?.body||'A page in your story.').slice(0,150))}${(e.notes||e.reflection||e.prayer||'').length>150?'…':''}</p><div class="actions"><a class="btn small" href="#entry/${encodeURIComponent(e.id)}">Read entry</a><a class="btn text small" href="#write/edit/${encodeURIComponent(e.id)}">Edit</a></div></article>`;}
+ /*
+   A card is a way back into an entry, not a reading of it.
+
+   It used to be 250px tall on a phone — a pill, a date, a 24px title, the
+   passage, the topics, a 150-character paragraph and two buttons — so the
+   first one started 737px down an 844px screen and nothing else fitted. The
+   owner's measure of 2026-12-31 is two entries without scrolling, the same as
+   the app, so this is the app's card: title, one line of facts, one line of
+   the entry, and the whole card opens it.
+
+   "Edit" went with the buttons. The entry it opens has its own Edit, which is
+   where somebody who has read it decides to change it.
+ */
+ const passage=(()=>{const t=passageTitleOf(mainAnchorOf(e),sectionsReady);return t?' \u00b7 '+t:'';})();
+ const preview=esc((e.notes||e.reflection||e.prayer||e.sourceMaterial?.body||'').replace(/\s+/g,' ').trim());
+ /* The topics stay on the card, on the same line as the rest of the facts:
+    taking them off would be making the card smaller by making it say less. */
+ const topicNames=topicIdsOf(e).map(id=>topicsById.get(id)?.name||id);
+ return `<article class="entry-card"><a class="entry-open" href="#entry/${encodeURIComponent(e.id)}"><strong>${esc(title(e))}</strong><span class="entry-facts">${esc(KINDS[e.kind])} \u00b7 ${esc(fmt(e.date))}${esc(passage)}${topicNames.length?`<span class="entry-topics"> \u00b7 ${esc(topicNames.join(' \u00b7 '))}</span>`:''}</span>${preview?`<span class="entry-preview">${preview}</span>`:''}</a></article>`;}
 // --- Topics: life met by Scripture --------------------------------------------
 const passageCount=n=>`${n} passage${n===1?'':'s'}`;
 function topicsStatus(){const n=searchTopics(topicFilter).length;return topicFilter.trim()?`${n} of ${topics.length} topics match.`:`Showing all ${topics.length} topics.`;}
@@ -405,10 +431,45 @@ function passagePicker(targetId){
   toast(reference+' filled in. Nothing else was changed.');
  });
 }
-function writeView(){const e=editor.entry,{main}=scriptureOf(e),link=primaryLinkOf(e),moreLinks=Math.max(0,e.links.length-(link?1:0)),show=fieldPlan(e,writeExpanded);return head('A PAGE IN YOUR STORY',editor.base?'Continue your entry':'Put it into words.','Your notes, reflections, and prayers each have a place.')+`<div class="writing-layout"><form id="entry-form" class="writing-sheet"><p id="form-error" role="alert" tabindex="-1"></p><div class="field-grid"><div class="field"><label for="kind">What are you writing?</label><select id="kind" name="kind">${kindChoices(e.kind).map(k=>`<option value="${k}" ${e.kind===k?'selected':''}>${KINDS[k]}</option>`).join('')}</select></div>${field('date','Date',e.date,'date')}</div>${field('title','A title for this entry',e.title)}${field('mainScripture','Main Scripture',main,'text',show.references?'The main biblical text, e.g. John 15:1–8. Other passages go under Reference notes, below your notes.':'The main biblical text, e.g. John 15:1–8. Other passages go under “Add more”.')}${(()=>{const t=passageTitleOf(mainAnchorOf(e),sectionsReady);return t?`<p class="passage-heading">${esc(t)}</p>`:'';})()}<p class="picker-row"><button type="button" class="btn small" data-action="pick-passage" data-target="mainScripture">Choose a passage<span class="sr-only"> for Main Scripture</span></button></p>${e.anchors.some(a=>a?.kind!=='topic'&&anchorLabel(a))?`<p class="small-note filed-under">Filed under ${e.anchors.filter(a=>a?.kind!=='topic').map(anchorLabel).filter(Boolean).map(esc).join(', ')}. Kept when you save.</p>`:''}${show.link?`<div class="field-grid">${field('link',linkLabel(e.kind),link?.url||'','url','A recording, livestream, or the church’s page for this message. Optional.')}${field('linkTitle','What this link is',link?.capturedTitle||'','text','Recorded now, so this entry still says what it pointed to if the link dies.')}</div>`:''}${show.simple?(show.speaker||show.place||show.series||show.tags?`<div class="spaced"><div class="field-grid">${show.speaker?field('speaker','Speaker',e.speaker):''}${show.place?field('place','Church or place',e.place):''}</div>${show.series?field('sermonSeries','Sermon series',e.sermonSeries):''}${show.tags?field('tags','Tags',e.tags.join(', '),'text','Separate tags with commas.'):''}</div>`:''):`<details ${e.speaker||e.place||e.sermonSeries||e.tags.length?'open':''}><summary>More details <span class="small-note">· ${[show.speaker?'speaker':'',' place',show.series?'series':'','tags'].filter(x=>x&&x.trim()).join(', ')}</span></summary><div class="spaced"><div class="field-grid">${show.speaker?field('speaker','Speaker',e.speaker):''}${show.place?field('place','Church or place',e.place):''}</div>${show.series?field('sermonSeries','Sermon series',e.sermonSeries):''}${show.tags?field('tags','Tags',e.tags.join(', '),'text','Separate tags with commas.'):''}</div></details>`}
+/*
+  What this entry is about, in one row.
+
+  The sheet carried a Main Scripture field, a "Choose a passage" button, a
+  "Filed under" line, a Topics heading with a paragraph under it, a chip list
+  and a topic select — all of them open, above the box somebody came to type
+  in. Measured at 390x844: a prayer's box started 1193px down an 844px screen.
+
+  The owner's rule of 2026-12-31 is one "Add passage" button beside one "Add
+  topic", each opening its picker when asked, and whatever is chosen shown as a
+  tag that can be removed. Nothing was taken away: the picker, the typed
+  reference and the topic list are all inside.
+*/
+function aboutRow(e,main){
+ const filed=(e.anchors||[]).filter(a=>a?.kind!=='topic').map(anchorLabel).filter(Boolean);
+ /* The tag carries the passage's TITLE where there is one, which is the
+    owner's decision of 2026-12-29 — "show title everywhere" — with the
+    reference beside it, because the reference is what is actually stored. */
+ const titled=passageTitleOf(mainAnchorOf(e),sectionsReady);
+ const label=main.trim()?(titled&&titled!==main.trim()?`${titled} · ${main.trim()}`:main.trim()):'';
+ const hasAny=Boolean(label)||filed.length>0||editor.topicIds.length>0;
+ const tags=hasAny?[
+  ...(label?[`<li class="chip passage-heading"><span>${esc(label)}</span><button type="button" class="chip-remove" data-action="clear-main-scripture" aria-label="Remove ${esc(label)}">✕</button></li>`]:[]),
+  ...(!label?filed.map(each=>`<li class="chip"><span>${esc(each)}</span></li>`):[]),
+  ...(editor.topicIds.length?[topicChips(editor.topicIds)]:[]),
+ ].join(''):'';
+ return `<h2 id="topics-heading" class="sheet-heading${tags?'':' sr-only'}">What this entry is about</h2>`
+  +(tags?`<ul class="chip-list" id="topic-chips" aria-labelledby="topics-heading">${tags}</ul>`:`<ul class="chip-list" id="topic-chips" aria-labelledby="topics-heading" hidden></ul>`)
+  +`<p class="about-actions"><button type="button" class="btn small" data-action="about-passage" aria-expanded="${aboutPanel==='passage'}" aria-controls="about-passage-panel">Add passage</button><button type="button" class="btn small" data-action="about-topic" aria-expanded="${aboutPanel==='topic'}" aria-controls="about-topic-panel">Add topic</button></p>`
+  +(aboutPanel==='passage'?`<div class="about-panel" id="about-passage-panel" role="group" aria-label="Ways to find a passage">${field('mainScripture','Main Scripture',main,'text','By reference, e.g. John 15:1–8 — or choose one below.')}<p class="picker-row"><button type="button" class="btn small" data-action="pick-passage" data-target="mainScripture">Choose a passage<span class="sr-only"> for Main Scripture</span></button></p></div>`:'')
+  +(aboutPanel==='topic'?`<div class="about-panel" id="about-topic-panel" role="group" aria-label="The topic list"><div class="field"><label for="topic-choice">Add a topic</label><select id="topic-choice" name="topic-choice"><option value="">Choose a topic…</option>${topics.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select></div><button type="button" class="btn small" data-action="add-topic">Add the chosen topic</button></div>`:'');
+}
+
+function writeView(){const e=editor.entry,{main}=scriptureOf(e),link=primaryLinkOf(e),moreLinks=Math.max(0,e.links.length-(link?1:0)),show=fieldPlan(e,writeExpanded);/* A heading and nothing else above the sheet: the eyebrow and the sentence
+   under it were 90px of a phone screen that the writing box needed. */
+ return `<div class="page-head tight"><h1>${editor.base?'Continue your entry':'Put it into words.'}</h1></div>`+`<div class="writing-layout"><form id="entry-form" class="writing-sheet"><p id="form-error" role="alert" tabindex="-1"></p><div class="field-grid two-up"><div class="field"><label for="kind">What are you writing?</label><select id="kind" name="kind">${kindChoices(e.kind).map(k=>`<option value="${k}" ${e.kind===k?'selected':''}>${KINDS[k]}</option>`).join('')}</select></div>${field('date','Date',e.date,'date')}</div>${field('title','A title for this entry',e.title)}${aboutRow(e,main)}
  ${/* Topics are not inside a closed section, on any kind: filing an entry
        under what it is about is part of writing it, not an extra. */''}
- <h2 id="topics-heading" class="sheet-heading">Topics</h2><p class="small-note">Life themes this entry speaks to. Each topic gathers the passages that speak to it and everything you have written under it.</p><ul class="chip-list" id="topic-chips" aria-labelledby="topics-heading">${topicChips(editor.topicIds)}</ul><div class="topic-picker"><div class="field"><label for="topic-choice">Add a topic</label><select id="topic-choice" name="topic-choice"><option value="">Choose a topic…</option>${topics.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select></div><button type="button" class="btn small" data-action="add-topic">Add topic</button></div><hr class="editor-divider">${show.provided?providedSection(e):''}
+ <hr class="editor-divider">${show.provided?providedSection(e):''}
  ${/* The main box first, and the cursor in it: a prayer is one box and a few
        facts, and burying it under three others is how somebody loses the
        thing they sat down to write. */''}
@@ -419,7 +480,14 @@ function writeView(){const e=editor.entry,{main}=scriptureOf(e),link=primaryLink
  ${show.mainBox!=='notes'&&show.notes?textarea('notes','My notes',e.notes,boxHint('notes',e.kind)):''}
  ${show.references?`<section class="reference-notes" aria-labelledby="reference-heading"><h2 id="reference-heading" class="sheet-heading">Reference notes</h2><p class="small-note">Other passages the message turned to, each with your own note on it.</p><div id="reference-list">${referenceList(editor.referenceRows)}</div><button type="button" class="btn small" data-action="add-reference">Add a reference</button></section>`:''}
  ${show.mainBox!=='reflection'&&show.reflection?textarea('reflection','My reflection',e.reflection,boxHint('reflection',e.kind)):''}
- ${show.mainBox!=='prayer'&&show.prayer?textarea('prayer','My prayer',e.prayer,boxHint('prayer',e.kind)):''}<label class="check"><input type="checkbox" id="forDescendants" name="forDescendants" ${e.forDescendants?'checked':''}><span>Set this entry aside for those who come after me.</span></label><div class="savebar spaced"><span id="save-status" class="save-status" role="status" aria-live="polite" aria-atomic="true">${editor.draft?'Draft saved on this device':'Your draft will save as you write'}</span><button class="btn primary" type="submit">Save entry <span aria-hidden="true">✓</span></button></div></form><aside class="writing-aside"><div class="side-note"><div class="eyebrow">A QUIET REMINDER</div><h2>There is no perfect<br>way to begin.</h2><p>A sentence is enough. Write what you want to remember, in your own words.</p></div><div class="side-note"><h2>With you, on your device.</h2><p>Drafts save here as you write. Save your entry when you are ready to add it to your journal.</p><p>Keep a downloaded copy, too. Clearing site data can remove this writing.</p><button class="btn small" data-action="download-draft">Download this draft</button></div><div class="small-note">${e.anchors.some(a=>a?.kind!=='topic')?'Existing Scripture and book anchors are preserved when you save. ':''}${moreLinks?moreLinks+' more saved link'+(moreLinks===1?' is':'s are')+' preserved when you save. ':''}<a href="#transfer">Move saved entries to your app →</a></div>${editor.draft?'<button class="btn text small spaced" data-action="discard-draft">Discard this draft</button>':''}</aside></div>`;}
+ ${show.mainBox!=='prayer'&&show.prayer?textarea('prayer','My prayer',e.prayer,boxHint('prayer',e.kind)):''} ${/* The optional facts sit after the writing, not before it.
+
+       Speaker, place, series, tags and the link used to come between the
+       sheet's own heading and the box somebody came to type in; on a phone
+       that put a sermon's notes 1381px down an 844px screen. They are the
+       same fields in the same order, read after the words rather than before
+       them — which is also the order the app puts them in. */''}
+ ${show.simple?(show.speaker||show.place||show.series||show.tags||show.link?`<div class="spaced">${show.link?`<div class="field-grid">${field('link',linkLabel(e.kind),link?.url||'','url','A recording, livestream, or the church’s page for this message. Optional.')}${field('linkTitle','What this link is',link?.capturedTitle||'','text','Recorded now, so this entry still says what it pointed to if the link dies.')}</div>`:''}<div class="field-grid">${show.speaker?field('speaker','Speaker',e.speaker):''}${show.place?field('place','Church or place',e.place):''}</div>${show.series?field('sermonSeries','Sermon series',e.sermonSeries):''}${show.tags?field('tags','Tags',e.tags.join(', '),'text','Separate tags with commas.'):''}</div>`:''):`<details ${e.speaker||e.place||e.sermonSeries||e.tags.length?'open':''}><summary>More details <span class="small-note">· ${[show.speaker?'speaker':'',' place',show.series?'series':'','tags','link'].filter(x=>x&&x.trim()).join(', ')}</span></summary><div class="spaced">${show.link?`<div class="field-grid">${field('link',linkLabel(e.kind),link?.url||'','url','A recording, livestream, or the church’s page for this message. Optional.')}${field('linkTitle','What this link is',link?.capturedTitle||'','text','Recorded now, so this entry still says what it pointed to if the link dies.')}</div>`:''}<div class="field-grid">${show.speaker?field('speaker','Speaker',e.speaker):''}${show.place?field('place','Church or place',e.place):''}</div>${show.series?field('sermonSeries','Sermon series',e.sermonSeries):''}${show.tags?field('tags','Tags',e.tags.join(', '),'text','Separate tags with commas.'):''}</div></details>`}<label class="check"><input type="checkbox" id="forDescendants" name="forDescendants" ${e.forDescendants?'checked':''}><span>Set this entry aside for those who come after me.</span></label><div class="savebar spaced"><span id="save-status" class="save-status" role="status" aria-live="polite" aria-atomic="true">${editor.draft?'Draft saved on this device':'Your draft will save as you write'}</span><button class="btn primary" type="submit">Save entry <span aria-hidden="true">✓</span></button></div></form><aside class="writing-aside"><div class="side-note"><div class="eyebrow">A QUIET REMINDER</div><h2>There is no perfect<br>way to begin.</h2><p>A sentence is enough. Write what you want to remember, in your own words.</p></div><div class="side-note"><h2>With you, on your device.</h2><p>Drafts save here as you write. Save your entry when you are ready to add it to your journal.</p><p>Keep a downloaded copy, too. Clearing site data can remove this writing.</p><button class="btn small" data-action="download-draft">Download this draft</button></div><div class="small-note">${e.anchors.some(a=>a?.kind!=='topic')?'Existing Scripture and book anchors are preserved when you save. ':''}${moreLinks?moreLinks+' more saved link'+(moreLinks===1?' is':'s are')+' preserved when you save. ':''}<a href="#transfer">Move saved entries to your app →</a></div>${editor.draft?'<button class="btn text small spaced" data-action="discard-draft">Discard this draft</button>':''}</aside></div>`;}
 function readEntry(id){const e=entries.find(e=>e.id===id);if(!e)return notFound();const {main,references}=scriptureOf(e),context=[e.speaker,e.place,e.sermonSeries].filter(Boolean);return head(esc(KINDS[e.kind]),esc(title(e)),esc(fmt(e.date)),`<a class="btn primary" href="#write/edit/${encodeURIComponent(e.id)}">Edit entry</a>`)+`<article class="writing-sheet prose">${context.length?`<div class="detail-context">${context.map(esc).join(' · ')}</div>`:''}${main?`<p class="main-scripture"><span class="eyebrow">Main Scripture</span>${esc(passageTitleOf(mainAnchorOf(e),sectionsReady)||main)}</p>`:''}${e.anchors.some(anchorLabel)?`<ul class="chip-list" aria-label="Filed under">${e.anchors.map(a=>{const label=anchorLabel(a);if(!label)return '';if(a.kind==='topic')return `<li><a class="chip" href="#topic/${encodeURIComponent(a.topicId)}">${esc(label)}</a></li>`;if(a.kind==='book'&&booksById.has(a.book))return `<li><a class="chip" href="#bible/${esc(a.book)}">${esc(label)}</a></li>`;const segment=a.kind==='scripture'&&sectionsReady?sectionsReady.segmentContaining(a.book,a.chapterStart,a.verseStart):undefined;return segment?`<li><a class="chip" href="#bible/${esc(a.book)}/${encodeURIComponent(segment.id)}">${esc(label)}</a></li>`:`<li><span class="chip">${esc(label)}</span></li>`;}).join('')}</ul>`:''}${e.sourceMaterial?`<div class="provided"><h2>Provided notes</h2><small>${esc([e.sourceMaterial.church,e.sourceMaterial.speaker].filter(Boolean).join(' · '))}</small><pre>${esc(e.sourceMaterial.body)}</pre></div>`:''}${section('My notes',e.notes)}${references.length?`<section class="detail-section"><h2>Reference notes</h2>${references.map(r=>`<div class="reference-note"><strong>${esc(r.reference||'Reference')}</strong>${r.note?`<div class="detail-body">${esc(r.note)}</div>`:''}</div>`).join('')}</section>`:''}${section('My reflection',e.reflection)}${section('My prayer',e.prayer)}${e.links.length?`<section class="detail-section"><h2>Links</h2>${e.links.map(l=>{const href=safeHref(l.url);return `<p>${esc(l.label||l.capturedTitle||'Saved link')}<br>${href?`<a class="small-note" href="${esc(href)}" rel="noopener noreferrer">${esc(l.url)}</a>`:`<span class="small-note">${esc(l.url)}</span>`}</p>`;}).join('')}</section>`:''}${e.forDescendants?'<p class="small-note spaced">Set aside for those who come after you.</p>':''}<div class="actions spaced"><a class="btn" href="#transfer/${encodeURIComponent(e.id)}">Move to my app</a><button class="btn" data-action="markdown" data-id="${esc(e.id)}">Readable copy for sharing</button><button class="btn text danger" data-action="delete-entry" data-id="${esc(e.id)}">Delete entry</button></div></article>`;}
 function transfer(selected){return head('YOUR WORDS GO WITH YOU','Move to My Life With Christ','Select your writing, review the file, then import it on the receiving device.')+`<div class="two-col"><section class="panel"><h2>1. Choose saved entries</h2><div class="field-grid">${field('transfer-from','From date','','date')}${field('transfer-to','Through date','','date')}</div><button class="btn small" data-action="select-dates">Select entries in this date range</button>${entries.length?`<label class="check spaced"><input type="checkbox" id="select-all" ${!selected?'checked':''}><span>Select all saved entries</span></label><div class="selection-list" tabindex="0" role="group" aria-label="Saved entries">${entries.map(e=>`<label class="check selection-row"><input type="checkbox" name="transfer-entry" value="${esc(e.id)}" ${!selected||selected===e.id?'checked':''}><span>${esc(title(e))}<small>${esc(KINDS[e.kind])} · ${esc(fmt(e.date))}</small></span></label>`).join('')}</div>`:'<p>Your saved entries will appear here.</p>'}<h2 class="spaced">2. Choose unfinished drafts separately</h2>${drafts.length?`<label class="check"><input type="checkbox" id="include-drafts"><span>Select all unfinished drafts</span></label><div class="selection-list" tabindex="0" role="group" aria-label="Unfinished drafts">${drafts.map(d=>`<label class="check selection-row"><input type="checkbox" name="transfer-draft" value="${esc(d.id)}"><span>${esc(d.form.title||'Untitled draft')}<small>Unfinished ${esc(KINDS[d.form.kind]||'entry')} · ${esc(fmt(d.form.date))}</small></span></label>`).join('')}</div>`:'<p>No unfinished drafts on this device.</p>'}<p class="notice">This full-fidelity transfer includes all content fields in each selected item, including personal reflections and prayers. Drafts stay unfinished. For a shareable copy with fewer fields, open an entry and choose “Readable copy for sharing.”</p><h2>3. Review and choose a file</h2><p class="small-note">A file supports up to 5,000 entries and 5,000 drafts, within 16 MiB for JSON or 11 MiB of journal content for a protected transfer. Split larger journals into clearly labelled selections and retain the original full archive.</p><div class="actions"><button class="btn primary" data-action="export-app" ${!entries.length&&!drafts.length?'disabled':''}>Review plain file</button><button class="btn" data-action="export-protected" ${!entries.length&&!drafts.length?'disabled':''}>Review password-protected file</button><button class="btn" data-action="export-readable" ${!entries.length?'disabled':''}>Readable selected entries</button></div><p class="small-note spaced" id="last-export">${exportStatus()}</p></section><aside class="panel soft"><h2>Finish on the receiving device</h2><ol class="steps"><li><strong>Check your download</strong>The browser offers a file. This does not confirm that it was saved or received by the app.</li><li><strong>Move the file privately</strong>iPhone/iPad: use Files or AirDrop. Android: use Downloads or a USB cable. Desktop: copy the file with a method you trust. Keep personal files out of public URLs and QR codes.</li><li><strong>Open My Life With Christ</strong>Open Your journal → Journal file to read and choose the file. Use an app build that supports protected transfers to open .lwc files. This feature is being prepared in review code and may not be in your installed build. Other builds can import plain journal JSON. OS tap/Open In and share-to-app routes are for church handouts, not this journal import. Keep your password separately.</li><li><strong>Review before importing</strong>Review duplicates and changed entries. Keep changed writing as separate copies when offered, preserving both versions.</li><li><strong>Check the import receipt</strong>The receiving app reports what it saved or skipped. Open an entry and unfinished draft there before removing any original.</li></ol><h3>Older installed app?</h3><p class="small-note">Unlock the protected file in this companion, then prepare a plain JSON transfer. The plain file is readable by anyone who has it. Compatibility with a specific phone build still needs checking.</p><a class="btn" href="#privacy">Storage &amp; backups</a></aside></div>`;}
 function exportStatus(){const saved=settings.find(s=>s.id==='last-export');if(!saved)return 'No download has been recorded here. Browser storage is not a backup.';const value=saved.value,at=typeof value==='string'?value:value.at;return 'Last download offered: '+esc(new Date(at).toLocaleString())+(value?.entries!==undefined?' · '+value.entries+' entries and '+value.drafts+' drafts'+(value.metadataMaps?' and '+value.metadataMaps+' journal metadata records':''):'')+'. Saving the file and restoring an external copy have not been verified.';}
@@ -525,7 +593,21 @@ function collectEntry(){const form=document.querySelector('#entry-form');if(!for
  if(form.querySelector('#forDescendants'))e.forDescendants=f.has('forDescendants');
  // Rows are kept as typed, empty ones included, so adding a second reference cannot throw away a first that has no text yet. The entry itself gets only the rows that say something.
  if(form.querySelector('[data-reference-row]')||form.querySelector('#reference-list'))editor.referenceRows=[...form.querySelectorAll('[data-reference-row]')].map(row=>({reference:row.querySelector('input').value,note:row.querySelector('textarea').value}));
- withScripture(e,String(f.get('mainScripture')||''),editor.referenceRows);
+ /*
+   The main text comes from the field when the field is there, and from the
+   entry when it is not.
+
+   Main Scripture waits behind "Add passage" since 2026-12-31, so it is absent
+   from the FormData whenever that picker is closed — which is most of the
+   time. Reading `f.get` unguarded would hand `withScripture` an empty string
+   and erase the passage the entry is filed under.
+
+   Skipping the call instead is the other way to get it wrong: `withScripture`
+   writes the reference notes as well, and those have their own section behind
+   "Add more". The first version of this guard did exactly that and a
+   reference note typed with the passage picker closed was never saved.
+ */
+ withScripture(e,f.has('mainScripture')?String(f.get('mainScripture')||''):scriptureOf(e).main,editor.referenceRows);
  if(f.has('link'))withPrimaryLink(e,String(f.get('link')||''),String(f.get('linkTitle')||''));
  /*
    A filing follows its reference, and is dropped when the reference changes.
@@ -537,7 +619,7 @@ function collectEntry(){const form=document.querySelector('#entry-form');if(!for
    there is touched: an anchor that arrived with an import belongs to whoever
    made it.
  */
- if(editor.mainAnchorRef!==undefined&&String(f.get('mainScripture')||'').trim()!==editor.mainAnchorRef){
+ if(f.has('mainScripture')&&editor.mainAnchorRef!==undefined&&String(f.get('mainScripture')||'').trim()!==editor.mainAnchorRef){
   e.anchors=(e.anchors||[]).filter(a=>a?.kind!=='scripture'||refToString(a)!==editor.mainAnchorRef);
   editor.mainAnchorRef=undefined;
  }
@@ -645,6 +727,34 @@ main.addEventListener('click',async event=>{const b=event.target.closest('[data-
  if(action==='export-readable')sharingOptions(selectedJourney().entries);
  if(action==='export-protected')offerTransfer(selectedJourney(),true);
  if(action==='backup-all'){await saver.settledRead(refresh);offerTransfer(journeyWithMetadata(entries,drafts,true));}
+ /*
+   The two pickers, opened on request and never both at once.
+
+   Re-drawn in place like "Add more" below, not through `route()`, which
+   rebuilds the editor from scratch and would throw away whatever has been
+   typed since the last settle.
+ */
+ if(action==='about-passage'||action==='about-topic'){
+  const want=action==='about-passage'?'passage':'topic';
+  collectEntry();
+  aboutPanel=aboutPanel===want?'':want;
+  const main=document.querySelector('#main');
+  if(main){main.innerHTML=writeView();document.querySelector(aboutPanel==='passage'?'#mainScripture':aboutPanel==='topic'?'#topic-choice':`[data-action="${action}"]`)?.focus({preventScroll:true});}
+  return;
+ }
+ if(action==='clear-main-scripture'){
+  collectEntry();
+  const e=editor.entry;
+  withScripture(e,'',editor.referenceRows);
+  if(editor.mainAnchorRef!==undefined){
+   e.anchors=(e.anchors||[]).filter(a=>a?.kind!=='scripture'||refToString(a)!==editor.mainAnchorRef);
+   editor.mainAnchorRef=undefined;
+  }
+  persistDraft();
+  const main=document.querySelector('#main');
+  if(main){main.innerHTML=writeView();document.querySelector('[data-action="about-passage"]')?.focus({preventScroll:true});}
+  return;
+ }
  if(action==='write-expand'){
   /*
     Re-draw the sheet in place, exactly as a kind change does — not through
@@ -663,9 +773,17 @@ main.addEventListener('click',async event=>{const b=event.target.closest('[data-
 
  /* ---- My Journal: tabs, selecting, deleting, undo ---- */
  if(action==='journal-tab'){event.preventDefault();journalTab=b.dataset.tab;selecting=false;selected=new Set();confirmingDelete=false;journalError='';await route();return;}
- if(action==='show-everything'){journalTab='all';search='';await route();return;}
- if(action==='start-selecting'){selecting=true;selected=new Set();confirmingDelete=false;await route();return;}
- if(action==='stop-selecting'){selecting=false;selected=new Set();confirmingDelete=false;await route();return;}
+ if(action==='show-everything'){journalTab='all';search='';journalMenu=false;await route();return;}
+ /*
+   The small menu, and the one thing in it.
+
+   "Select entries" was a row of its own under the filters, and on a phone
+   that row was part of why the list started below the fold. It is behind the
+   \u22ef now, which closes as soon as something is chosen.
+ */
+ if(action==='journal-menu'){journalMenu=!journalMenu;await route();if(journalMenu)document.querySelector('#journal-menu-panel .btn')?.focus();return;}
+ if(action==='start-selecting'){selecting=true;journalMenu=false;selected=new Set();confirmingDelete=false;await route();return;}
+ if(action==='stop-selecting'){selecting=false;journalMenu=false;selected=new Set();confirmingDelete=false;await route();return;}
  if(action==='toggle-entry'){const id=b.dataset.id;if(selected.has(id))selected.delete(id);else selected.add(id);await route();return;}
  if(action==='ask-delete'){if(!selected.size)return;confirmingDelete=true;await route();return;}
  if(action==='cancel-confirm'){confirmingDelete=false;await route();return;}

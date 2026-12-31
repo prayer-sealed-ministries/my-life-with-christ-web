@@ -103,7 +103,7 @@ async function openJournal() {
   }
   if ($('[data-action="stop-selecting"]')) {
     click('[data-action="stop-selecting"]');
-    await waitFor(() => $('[data-action="start-selecting"]'), 'selecting to end');
+    await waitFor(() => $('[data-action="journal-menu"]'), 'selecting to end');
   }
   if ($('[data-action="dismiss-undo"]')) {
     click('[data-action="dismiss-undo"]');
@@ -115,6 +115,18 @@ async function openJournal() {
 async function clearAll() {
   for (const e of await db.all('entries')) await db.remove('entries', e.id);
   for (const d of await db.all('drafts')) await db.remove('drafts', d.id);
+}
+
+/*
+  Selecting starts behind the ⋯ menu.
+
+  It was a row of its own under the filters; the owner’s rule of 2026-12-31
+  moved it so that two entries fit on a phone without scrolling.
+*/
+async function startSelecting() {
+  click('[data-action="journal-menu"]');
+  await waitFor(() => $('[data-action="start-selecting"]'), 'the small menu');
+  click('[data-action="start-selecting"]');
 }
 
 test('it is called My Journal, and says what it holds', async () => {
@@ -183,7 +195,11 @@ test('sort changes the order without changing what is shown', async () => {
   ]);
   await openJournal();
 
-  const titles = () => all('#journal-results .entry-card h2').map((h) => h.textContent.trim());
+  // The card is one link now, titled by its own `strong`: the owner's rule of
+  // 2026-12-31 put two entries on a phone's first screen, which a 250px card
+  // with two buttons in it could not do.
+  const titles = () =>
+    all('#journal-results .entry-card strong').map((h) => h.textContent.trim());
   assert.deepEqual(titles(), ['ZZJ Omega', 'ZZJ Alpha']);
 
   const sort = w.document.getElementById('journal-sort');
@@ -213,7 +229,7 @@ test('deleting asks first, and keeps everything if the answer is no', async () =
   const [one] = await seed([{ kind: 'sermon', title: 'ZZJ Keep me' }, { kind: 'prayer', title: 'ZZJ And me' }]);
   await openJournal();
 
-  click('[data-action="start-selecting"]');
+  await startSelecting();
   await waitFor(() => $('[data-action="toggle-entry"]'), 'the checkboxes');
   click(`[data-action="toggle-entry"][data-id="${one.id}"]`);
   await waitFor(() => $('[data-action="ask-delete"]')?.textContent.includes('(1)'), 'the count');
@@ -231,7 +247,7 @@ test('deleting removes what was ticked, and an undo puts the entry back', async 
   const [one, two] = await seed([{ kind: 'sermon', title: 'ZZJ Goes' }, { kind: 'prayer', title: 'ZZJ Stays' }]);
   await openJournal();
 
-  click('[data-action="start-selecting"]');
+  await startSelecting();
   await waitFor(() => $('[data-action="toggle-entry"]'), 'the checkboxes');
   click(`[data-action="toggle-entry"][data-id="${one.id}"]`);
   await waitFor(() => $('[data-action="ask-delete"]')?.textContent.includes('(1)'), 'the count');
@@ -259,7 +275,7 @@ test('the undo can be dismissed, and then the entry stays gone', async () => {
   const [one] = await seed([{ kind: 'sermon', title: 'ZZJ Gone for good' }]);
   await openJournal();
 
-  click('[data-action="start-selecting"]');
+  await startSelecting();
   await waitFor(() => $('[data-action="toggle-entry"]'), 'the checkboxes');
   click(`[data-action="toggle-entry"][data-id="${one.id}"]`);
   await waitFor(() => $('[data-action="ask-delete"]')?.textContent.includes('(1)'), 'the count');

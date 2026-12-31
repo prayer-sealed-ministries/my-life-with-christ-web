@@ -206,3 +206,38 @@ test('every address that worked before still works', async () => {
   }
   assert.ok(routes.length >= 19, 'the list of old addresses was trimmed');
 });
+
+test('the journal fits two entries, and the sheet leads with its box', async () => {
+  /*
+    The owner's measure of 2026-12-31, the same one the app answers: at phone
+    size, two entries in My Journal without scrolling, and the writing box on
+    the first screen of a prayer and a sermon note.
+
+    jsdom has no layout, so what is asserted here is the SHAPE that makes it
+    possible — the card is one link rather than a card with two buttons under
+    a 150-character paragraph, the controls share a row, and the pickers wait
+    behind their buttons. The pixels are measured in a real browser; the
+    numbers, at 390x844 with the bottom bar at 787:
+
+      My Journal   first card 461, second ends 677   (was: first at 737)
+      Prayer       box at 574                        (was: 1193)
+      Sermon note  notes at 720                      (was: 1381)
+  */
+  await go('#journal');
+  const controls = $('.journal-controls');
+  assert.ok(controls, 'search and sort are not on one row');
+  assert.ok(controls.querySelector('#search'), 'the search box left the row');
+  assert.ok(controls.querySelector('#journal-sort'), 'sort left the row');
+  assert.ok(controls.querySelector('[data-action="journal-menu"]'), 'no small menu');
+  assert.equal($('[data-action="start-selecting"]'), null, 'Select entries is still on the page');
+
+  await go('#write/prayer');
+  assert.equal($('#mainScripture'), null, 'the passage field is on the sheet');
+  assert.equal($('#topic-choice'), null, 'the topic list is on the sheet');
+  assert.ok($('[data-action="about-passage"]'), 'no Add passage button');
+  assert.ok($('[data-action="about-topic"]'), 'no Add topic button');
+  // The box is above everything optional: the sheet is the box and a few facts.
+  const form = $('#entry-form');
+  const order = [...form.querySelectorAll('#prayer, details, #speaker')].map((el) => el.id || el.tagName);
+  assert.equal(order[0], 'prayer', `the prayer box is not first: ${order.join(', ')}`);
+});

@@ -41,10 +41,25 @@ const text=s=>new TextEncoder().encode(s);
 const draftWhere=(predicate,description)=>waitFor(async()=>(await db.all('drafts')).find(predicate),description);
 const entryWhere=(predicate,description)=>waitFor(async()=>(await db.all('entries')).find(predicate),description);
 
+
+/*
+  Open the "Add passage" picker, where Main Scripture lives.
+
+  The owner's rule of 2026-12-31 put it behind a button so the writing box is
+  on the first screen. What is inside it did not change.
+*/
+async function openAboutPassage(){
+ if($('#mainScripture'))return;
+ if(!$('[data-action="about-passage"]'))return;
+ click('[data-action="about-passage"]');
+ await waitFor(()=>$('#mainScripture'),'the passage picker');
+}
+
 test('the editor names the main Scripture, keeps the sermon link, and carries reference notes into the saved entry and back',async()=>{
  await go('#write/sermon');
  assert.equal($('label[for="link"]').textContent,'Sermon link');
  input('title','Fictional: Abide');input('notes','Fictional main point');
+ await openAboutPassage();
  input('mainScripture','John 15:1-8');
  input('link','https://example.org/sermons/fictional-abide');input('linkTitle','Fictional Sunday recording');
  assert.match(main(),/No reference notes yet/);
@@ -66,6 +81,7 @@ test('the editor names the main Scripture, keeps the sermon link, and carries re
 
  // Reopening the draft puts every row back.
  await go('#journal');await go('#write/draft/'+d.id);
+ await openAboutPassage();
  assert.equal($('#mainScripture').value,'John 15:1-8');
  assert.equal($('#link').value,'https://example.org/sermons/fictional-abide');
  assert.equal($('#linkTitle').value,'Fictional Sunday recording');
@@ -170,6 +186,7 @@ test('a file chosen inside the editor becomes provided notes, and a Sermon Pack 
  assert.match($('.provided').textContent,/Provided notes · Example church/);
  assert.equal($('#title').value,'Fictional: my own title','a title already written is not overwritten');
  assert.equal($('#speaker').value,'Example speaker');assert.equal($('#place').value,'Example church');
+ await openAboutPassage();
  assert.equal($('#date').value,'2026-10-07');assert.equal($('#mainScripture').value,'John 15:1-8');
  assert.equal($('#notes').value,'Fictional notes');assert.equal($('#reflection').value,'');assert.equal($('#prayer').value,'');
  d=await draftWhere(x=>x.id===d.id&&x.form.sourceMaterial?.format==='sermon-notes-json','the draft to carry the Sermon Pack');

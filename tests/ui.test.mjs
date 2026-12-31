@@ -64,9 +64,32 @@ const lastExportAt=async()=>(await db.all('settings')).find(s=>s.id==='last-expo
  */
 async function clickTab(tab){const el=[...w.document.querySelectorAll('[data-action="journal-tab"]')].find(t=>t.dataset.tab===tab);assert.ok(el,'no '+tab+' tab');el.dispatchEvent(new w.MouseEvent('click',{bubbles:true,cancelable:true}));await waitFor(()=>[...w.document.querySelectorAll('[data-action="journal-tab"]')].find(t=>t.dataset.tab===tab)?.getAttribute('aria-pressed')==='true','the '+tab+' tab to take');}
 
+
+/*
+  Open the "Add passage" picker, where Main Scripture lives.
+
+  The owner's rule of 2026-12-31 put it behind a button so the writing box is
+  on the first screen. What is inside it did not change.
+*/
+async function openAboutPassage(){
+ if($('#mainScripture'))return;
+ if(!$('[data-action="about-passage"]'))return;
+ click('[data-action="about-passage"]');
+ await waitFor(()=>$('#mainScripture'),'the passage picker');
+}
+
+
+/* The topic list waits behind "Add topic" since 2026-12-31. */
+async function openAboutTopic(){
+ if($('#topic-choice'))return;
+ if(!$('[data-action="about-topic"]'))return;
+ click('[data-action="about-topic"]');
+ await waitFor(()=>$('#topic-choice'),'the topic list');
+}
+
 test('wired UI writes and reloads drafts, saves separate fields, exports and creates a QR without network calls',async()=>{
  assert.match(text('h1'),/A little space/);assert.equal(document.querySelectorAll('h1').length,1);
- await go('#write/sermon');input('title','Remembering Sunday');input('notes','Notes kept separate <img src=x onerror=alert(1)>');input('reflection','My private reflection');input('prayer','My private prayer');input('mainScripture','John 15:1-8');
+ await go('#write/sermon');input('title','Remembering Sunday');input('notes','Notes kept separate <img src=x onerror=alert(1)>');input('reflection','My private reflection');input('prayer','My private prayer');await openAboutPassage();input('mainScripture','John 15:1-8');
  const ds=await waitFor(async()=>{const rows=await db.all('drafts');return rows.length===1&&rows[0].form.prayer==='My private prayer'&&rows[0].form.scriptureRefs[0]==='John 15:1-8'?rows:null;},'the draft to hold everything typed');
  assert.equal(ds.length,1);assert.equal(ds[0].form.prayer,'My private prayer');
  await go('#journal');await clickTab('drafts');assert.match(text('#main'),/Continue writing/);await go('#write/draft/'+ds[0].id);assert.equal($('#reflection').value,'My private reflection');

@@ -293,3 +293,103 @@ h2 .count { font: 13px var(--sans); color: var(--muted); }
 /* The Florida notice, set apart from the words that precede it. */
 .disclosure { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 20px; }
 .disclosure p { margin-bottom: 8px; }
+
+/* ---------------------------------------------------------------------------
+   My Journal at phone size: two entries before anybody scrolls.
+
+   The owner's measure of 2026-12-31, the same one the app answers. Measured
+   at 390x844: the first card used to start 737px down and each was 250px
+   tall, so none of the journal was on the journal's own first screen.
+   --------------------------------------------------------------------------- */
+.entry-card { padding: 0; }
+.entry-open {
+  display: block;
+  padding: 14px 16px;
+  text-decoration: none;
+  color: inherit;
+}
+.entry-open:hover { background: #f4f5ec; }
+.entry-open strong {
+  display: block;
+  font: 17px/1.35 var(--serif);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.entry-facts,
+.entry-preview {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  /* One line each: the entry itself is one tap away and carries all of it. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.journal-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.journal-controls .field { margin: 0; flex: 1 1 auto; min-width: 0; }
+.journal-controls .field.sort { flex: 0 0 auto; }
+.journal-controls label { font-size: 11px; margin-bottom: 4px; }
+.journal-menu { position: relative; flex: 0 0 auto; }
+.journal-menu .menu-panel {
+  position: absolute;
+  right: 0;
+  z-index: 30;
+  margin-top: 4px;
+  min-width: 180px;
+  padding: 6px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  box-shadow: 0 10px 30px #0002;
+}
+.journal-menu .menu-panel .btn { width: 100%; justify-content: flex-start; border: 0; }
+/* The tabs stay on one line and slide, rather than wrapping to two rows. */
+.tabs.one-line { flex-wrap: nowrap; overflow-x: auto; }
+.tabs.one-line a { white-space: nowrap; }
+@media (max-width: 650px) {
+  .page-head.tight { margin-bottom: 14px; }
+  .page-head.tight h1 { font-size: 28px; margin-bottom: 0; }
+  .journal-controls { gap: 6px; margin-bottom: 14px; }
+}
+
+/* The about row on the writing sheet: two buttons and what is already chosen. */
+.about-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+.about-panel {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fbfbf6;
+}
+.about-panel .field:last-child { margin-bottom: 0; }
+.chip-remove {
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 13px;
+  line-height: 1;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 6px;
+}
+
+/* Kind and date sit two to a row even on a phone: they are short, and stacked
+   they cost 92px of the screen the writing box needs. */
+@media (max-width: 650px) {
+  .field-grid.two-up { grid-template-columns: 1fr 1fr; gap: 12px; }
+}
+
+/* The sheet's own spacing, at phone size: every rule and every gap above the
+   writing box is screen the box does not get. */
+@media (max-width: 650px) {
+  .writing-sheet .editor-divider { margin: 14px 0; }
+  .writing-sheet .provided-empty .actions { margin-bottom: 6px; }
+  .writing-sheet .tight-note { margin-bottom: 0; font-size: 11px; }
+  .page-head.tight + .writing-layout { margin-top: 0; }
+}
