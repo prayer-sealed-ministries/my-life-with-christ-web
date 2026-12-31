@@ -68,6 +68,13 @@
       "sha256": "8c42c57c44770a7aced2d142acfa2e9a0e1e7c12d8933f7c17e85fea93ee6f1e"
     },
     {
+      "companionPath": "compat/src/share/entry-document.ts",
+      "nativePath": "src/share/entry-document.ts",
+      "kind": "exact",
+      "why": "What the app shares and what it leaves out by default. tests/share.test.mjs runs it beside this edition's.",
+      "sha256": "e4d15b2ca2dfc80aa0fef74c5b3932514baf677b25effad90f4b6a09ca9238e0"
+    },
+    {
       "companionPath": "dist/kjv/books.js",
       "nativePath": "scripts/lib/books.mjs",
       "kind": "generated",

@@ -20,8 +20,10 @@ import {indexedDB, IDBFactory} from 'fake-indexeddb';
 
 import {
  newEntry, entryDraft, draftEntry, makeJourney, validateJourney, clone,
- protect, unprotect, sermonEntry, markdown,
+ protect, unprotect, sermonEntry,
 } from '../dist/core.js';
+import { PRIVATE_BY_DEFAULT, buildSharedEntry, renderSharedText } from '../dist/share.js';
+const shared = (entry, also = {}, options) => renderSharedText(buildSharedEntry(entry, { ...PRIVATE_BY_DEFAULT, ...also }, options));
 import {prepareJournalExport} from '../dist/transfer.js';
 import {metadataFromSettings} from '../dist/envelope-metadata.js';
 import * as db from '../dist/storage.js';
@@ -374,7 +376,8 @@ test("an imported Sermon Pack stays Provided notes and never becomes the reader'
  assert.equal(entry.notes, '', 'church prose leaked into My Notes');
  assert.equal(entry.reflection, '', 'church prose leaked into Reflection');
  assert.equal(entry.prayer, '', 'church prose leaked into Prayer');
- assert.ok(markdown(entry).includes('## Provided notes'));
+ assert.ok(!shared(entry).includes(pack.bodyMarkdown.trim()), 'a church handout left without being chosen');
+ assert.ok(shared(entry, { includeProvidedNotes: true }).includes('\nProvided notes\n\n' + pack.bodyMarkdown.trim()));
 
  // It must still be provided material after a trip through the app.
  const intoApp = appImport(overTheWire(makeJourney([entry])));

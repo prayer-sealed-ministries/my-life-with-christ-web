@@ -4,7 +4,7 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {stripTypeScriptTypes} from 'node:module';
 import {webcrypto} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
-import {newEntry,clone,makeJourney,validateJourney,validateSermon,sermonEntry,protect,unprotect,planImport,entryDraft,draftEntry,markdown,safeURL,parseJSON} from '../dist/core.js';
+import {newEntry,clone,makeJourney,validateJourney,validateSermon,sermonEntry,protect,unprotect,planImport,entryDraft,draftEntry,safeURL,parseJSON} from '../dist/core.js';
 import {readJournalFile} from '../dist/archive.js';
 import {indexedDB} from 'fake-indexeddb';
 globalThis.indexedDB=indexedDB;
@@ -22,7 +22,7 @@ test('the real app importer accepts all five upstream fixtures without changing 
 test('provided church material and personal fields survive transfer independently',async()=>{
  const p=JSON.parse(await readFile(new URL('../dist/example-sermon-notes.json',import.meta.url),'utf8'));
  const e=await sermonEntry(p,'outline.json',new TextEncoder().encode(JSON.stringify(p)));assert.equal(e.notes,'');assert.equal(e.reflection,'');assert.equal(e.prayer,'');assert.equal(e.sourceMaterial.body,p.bodyMarkdown);assert.match(e.sourceMaterial.sha256,/^[a-f0-9]{64}$/);
- e.notes='My observations';e.reflection='My own response';e.prayer='My own prayer';const result=migrateExport(makeJourney([e]));assert.deepEqual(result.entries,[e]);assert.equal(result.entries[0].sourceMaterial.body,p.bodyMarkdown);assert.ok(markdown(e).includes('## Provided notes'));
+ e.notes='My observations';e.reflection='My own response';e.prayer='My own prayer';const result=migrateExport(makeJourney([e]));assert.deepEqual(result.entries,[e]);assert.equal(result.entries[0].sourceMaterial.body,p.bodyMarkdown);
 });
 test('drafts are distinct from saved entries and preserve unfinished writing',()=>{const e=newEntry('letter');e.title='For my family';e.notes='An unfinished sentence  ';const d=entryDraft(e);const j=makeJourney([],[d]);assert.equal(j.entries.length,0);assert.equal(migrateExport(j).drafts[0].form.notes,e.notes);assert.equal(draftEntry(d).notes,e.notes);});
 test('strict inputs reject future versions, empty packs, duplicate IDs and invalid dates',()=>{const e=newEntry();assert.throws(()=>validateJourney({...makeJourney([e]),version:2}));assert.throws(()=>makeJourney([e,e]));assert.throws(()=>makeJourney([{...e,date:'2026-02-30'}]));assert.throws(()=>validateSermon({format:'my-life-with-christ-sermon-notes',version:1,bodyMarkdown:' '}));assert.throws(()=>parseJSON('null invalid'));assert.throws(()=>safeURL('javascript:alert(1)'));assert.throws(()=>safeURL('https://user:password@example.org'));assert.throws(()=>safeURL('https://example.org/#my-private-data'));});

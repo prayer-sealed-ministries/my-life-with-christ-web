@@ -11,7 +11,8 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { indexedDB } from 'fake-indexeddb';
-import { newEntry, entryDraft, draftEntry, clone, markdown, makeJourney } from '../dist/core.js';
+import { newEntry, entryDraft, draftEntry, clone, makeJourney } from '../dist/core.js';
+import { CHOICES, buildSharedEntry, renderSharedText } from '../dist/share.js';
 import { REFUSED_LINK, followUps, storyLink } from '../dist/story.js';
 import * as db from '../dist/storage.js';
 
@@ -185,7 +186,7 @@ test('deleting the earlier entry leaves the link, and importing it back is not a
 });
 
 test('sharing one entry says nothing about the others', () => {
-  const text = markdown(entry('b', { continues: 'the-earlier-entry' }), { reflection: true, prayer: true });
+  const text = renderSharedText(buildSharedEntry(entry('b', { continues: 'the-earlier-entry' }), Object.fromEntries(CHOICES.map((c) => [c.key, true]))));
   assert.match(text, /Words of b/);
   assert.doesNotMatch(text, /the-earlier-entry|[Cc]ontinue/);
 });

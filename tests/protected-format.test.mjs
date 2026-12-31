@@ -1,7 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {unprotect,protect,validateProtected,markdown,entryDraft,newEntry} from '../dist/core.js';
+import {unprotect,protect,validateProtected,entryDraft,newEntry} from '../dist/core.js';
+import { PRIVATE_BY_DEFAULT, buildSharedEntry, renderSharedText } from '../dist/share.js';
+const shared = (entry, also = {}, options) => renderSharedText(buildSharedEntry(entry, { ...PRIVATE_BY_DEFAULT, ...also }, options));
 const read=async name=>JSON.parse(await readFile(new URL('./fixtures/'+name,import.meta.url),'utf8'));
 const [protectedFile,journey,{password}]=await Promise.all(['protected-v1.lwc','protected-v1.journey.json','protected-v1.metadata.json'].map(read));
 test('independent Node/OpenSSL known-answer fixture decrypts with browser Web Crypto and preserves unknown metadata and drafts',async()=>assert.deepEqual(await unprotect(protectedFile,password),journey));
@@ -11,7 +13,7 @@ test('protected metadata, salts, nonce, tag and noncanonical encodings are rejec
  await assert.rejects(unprotect(protectedFile,password.normalize('NFD')));await assert.rejects(unprotect(protectedFile,' '+password));
  assert.deepEqual(await unprotect(await protect(journey,'x'.repeat(1025)),'x'.repeat(1025)),journey);
 });
-test('readable sharing excludes reflection/prayer by default and explicit choices include only selected fields',()=>{const e=journey.entries[0];assert.ok(!markdown(e).includes(e.reflection));assert.ok(!markdown(e).includes(e.prayer));assert.ok(markdown(e,{reflection:true}).includes(e.reflection));assert.ok(!markdown(e,{reflection:true}).includes(e.prayer));assert.ok(markdown(e,{prayer:true}).includes(e.prayer));});
+test('readable sharing excludes reflection/prayer by default and explicit choices include only selected fields',()=>{const e=journey.entries[0];assert.ok(!shared(e).includes(e.reflection));assert.ok(!shared(e).includes(e.prayer));assert.ok(shared(e,{includeReflection:true}).includes(e.reflection));assert.ok(!shared(e,{includeReflection:true}).includes(e.prayer));assert.ok(shared(e,{includePrayer:true}).includes(e.prayer));});
 test('continuing a draft retains unknown draft-level metadata',()=>{const prior={...entryDraft(newEntry()),futureDraft:{keep:true}};prior.form.futureForm={keep:true};const updated=entryDraft(newEntry(),prior);assert.deepEqual(updated.futureDraft,{keep:true});assert.deepEqual(updated.form.futureForm,{keep:true});});
 test('size limits reject oversized plaintext/envelopes and large canonical Base64 avoids regex stack overflow',async()=>{
  const large=structuredClone(journey);large.entries[0].notes='x'.repeat(11*1024*1024);await assert.rejects(protect(large,password),/11 MB/);

@@ -113,11 +113,11 @@ test('the editor names the main Scripture, keeps the sermon link, and carries re
  await go('#journal');input('search','rooted by streams');assert.match($('#search-status').textContent,/^Showing 1 of /);input('search','');
 
  // The readable copy carries them with the reader's notes, not behind the private-field choices.
- await go('#entry/'+e.id);click('[data-action="markdown"]');const preview=$('#share-preview').textContent;
- assert.match(preview,/Main Scripture: John 15:1-8/);
- assert.match(preview,/## Reference notes/);
- assert.match(preview,/\*\*Psalm 1\*\* — Fictional: rooted by streams/);
- assert.match(preview,/Link: https:\/\/example\.org\/sermons\/fictional-abide — Fictional Sunday recording/);
+ await go('#entry/'+e.id);click('[data-action="share-entry"]');const preview=$('#share-preview').textContent;
+ assert.match(preview,/John 15:1-8/);
+ assert.match(preview,/^Reference notes$/m);
+ assert.match(preview,/^Psalm 1 — Fictional: rooted by streams/m);
+ assert.match(preview,/^Fictional Sunday recording — https:\/\/example\.org\/sermons\/fictional-abide$/m);
  click('[data-dialog="cancel"]');
 
  // Editing the saved entry restores the rows; clearing the link removes it and only it.
