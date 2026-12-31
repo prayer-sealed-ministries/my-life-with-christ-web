@@ -351,7 +351,13 @@ h2 .count { font: 13px var(--sans); color: var(--muted); }
 .journal-menu .menu-panel .btn { width: 100%; justify-content: flex-start; border: 0; }
 /* The tabs stay on one line and slide, rather than wrapping to two rows. */
 .tabs.one-line { flex-wrap: nowrap; overflow-x: auto; }
-.tabs.one-line a { white-space: nowrap; }
+.tabs.one-line a {
+  white-space: nowrap;
+  /* Measured at 390px: without this, flex shrinks each tab below its text and
+     "Sermon Notes (2)" overlapped "Prayers (1)". nowrap keeps the text on one
+     line; only this keeps the box the width of the text. */
+  flex: 0 0 auto;
+}
 @media (max-width: 650px) {
   .page-head.tight { margin-bottom: 14px; }
   .page-head.tight h1 { font-size: 28px; margin-bottom: 0; }
