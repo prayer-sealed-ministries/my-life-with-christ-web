@@ -115,7 +115,7 @@ test('failure after the entry write rolls back both the entry and draft deletion
  const entry=newEntry(),draft=entryDraft(entry);await storage.putDraft(draft,undefined);
  const originalDelete=IDBObjectStore.prototype.delete;
  IDBObjectStore.prototype.delete=function(...args){const request=originalDelete.apply(this,args);if(this.name==='drafts')this.transaction.abort();return request;};
- try{await assert.rejects(()=>storage.saveEntry(entry,draft.id,undefined,draft),/draft has been kept/);}finally{IDBObjectStore.prototype.delete=originalDelete;}
+ try{await assert.rejects(()=>storage.saveEntry(entry,draft.id,undefined,draft),/Could not save/);}finally{IDBObjectStore.prototype.delete=originalDelete;}
  assert.deepEqual(await storage.all('entries'),[]);assert.deepEqual(await storage.all('drafts'),[draft]);
 });
 
@@ -231,4 +231,37 @@ test('a snapshot transaction cannot combine an old draft with its newly saved en
  const e=newEntry('reflection'),d=entryDraft(e);await storage.putDraft(d,undefined);const original=IDBObjectStore.prototype.getAll;let write;let triggered=false;
  IDBObjectStore.prototype.getAll=function(...args){const result=original.apply(this,args);if(!triggered&&this.name==='entries'){triggered=true;write=storage.saveEntry(e,d.id,undefined,d);}return result;};
  let snapshot;try{snapshot=await storage.readSnapshot();}finally{IDBObjectStore.prototype.getAll=original;}await write;assert.equal(snapshot.entries.length,0);assert.equal(snapshot.drafts.length,1);const after=await storage.readSnapshot();assert.equal(after.entries.length,1);assert.equal(after.drafts.length,0);
+});
+
+/**
+ * "Your draft has been kept" has to be true when it is said.
+ *
+ * It was not. The one case somebody actually meets — the same entry open in
+ * two tabs — deletes that draft in the first tab's successful save, so the
+ * second tab announced that the writing was safe while nothing held it.
+ * `keepDraft` is what makes the sentence true, and it refuses to overwrite a
+ * row another tab has moved on.
+ */
+test('keepDraft restores a draft whose row is gone, and never overwrites a newer one', async () => {
+ const entry = newEntry(), draft = entryDraft(entry);
+ draft.form = { ...clone(draft.form), notes: 'What this tab can still see' };
+
+ // Gone, as the first tab's save leaves it.
+ assert.deepEqual(await storage.all('drafts'), []);
+ assert.equal(await storage.keepDraft(draft, undefined), true, 'an absent row was not restored');
+ assert.deepEqual((await storage.all('drafts')).map((row) => row.form.notes), ['What this tab can still see']);
+
+ // Unchanged since this tab last wrote it: ours is still the newest account.
+ const stored = (await storage.all('drafts'))[0];
+ const later = { ...clone(stored), form: { ...clone(stored.form), notes: 'A little more' } };
+ assert.equal(await storage.keepDraft(later, stored), true, 'an unchanged row was not updated');
+ assert.deepEqual((await storage.all('drafts')).map((row) => row.form.notes), ['A little more']);
+
+ // Moved on by somebody else: left alone, and the caller is told so.
+ const theirs = { ...clone(later), form: { ...clone(later.form), notes: 'Another tab wrote this' } };
+ await storage.putDraft(theirs, later);
+ assert.equal(await storage.keepDraft(later, stored), false, 'a newer row was overwritten');
+ assert.deepEqual((await storage.all('drafts')).map((row) => row.form.notes), ['Another tab wrote this']);
+
+ for (const row of await storage.all('drafts')) await storage.remove('drafts', String(row.id));
 });

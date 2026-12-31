@@ -24,7 +24,7 @@ export async function saveEntry(entry,draftId,expected,expectedDraft){
   const t=db.transaction(['entries','drafts'],'readwrite'),s=t.objectStore('entries'),ds=t.objectStore('drafts');let message;
   const r=s.get(next.id);
   r.onsuccess=()=>{
-   if(!same(snapshot(r.result),base)){message='This entry changed in another tab. Your draft has been kept; reopen the entry before saving.';t.abort();return;}
+   if(!same(snapshot(r.result),base)){message='This entry changed in another tab. Reopen it before saving.';t.abort();return;}
    if(!draftId){s.put(next);return;}
    const d=ds.get(draftId);
    d.onsuccess=()=>{
@@ -33,7 +33,31 @@ export async function saveEntry(entry,draftId,expected,expectedDraft){
     s.put(next);ds.delete(draftId);
    };
   };
-  t.oncomplete=()=>resolve();t.onabort=()=>reject(Error(message||'Could not save. Your draft has been kept.'));t.onerror=()=>{};
+  t.oncomplete=()=>resolve();t.onabort=()=>reject(Error(message||'Could not save.'));t.onerror=()=>{};
+ });
+}
+/**
+ * Put the words back, so that saying they were kept is true.
+ *
+ * A failed save used to announce "your draft has been kept" whatever had
+ * happened. In the one case somebody actually meets it — the same entry open
+ * in two tabs — it was false: the first tab's save had already turned that
+ * draft into an entry and deleted the row, so the second tab said the writing
+ * was safe while nothing held it.
+ *
+ * Writes only when the stored row is absent, or is still the version this tab
+ * last wrote. A row somebody else has moved on is a newer account of those
+ * words and is left alone; the caller then says something else, because the
+ * writing really is only on screen. One transaction, so the check and the
+ * write cannot be separated by another tab.
+ */
+export async function keepDraft(draft,expected){
+ const next=clone(draft),base=snapshot(expected),db=await openDB();
+ return new Promise((resolve,reject)=>{
+  const t=db.transaction('drafts','readwrite'),s=t.objectStore('drafts');let wrote=false;
+  const r=s.get(next.id);
+  r.onsuccess=()=>{const stored=snapshot(r.result);if(stored===undefined||same(stored,base)){s.put(next);wrote=true;}};
+  t.oncomplete=()=>resolve(wrote);t.onabort=()=>reject(t.error||Error('The draft could not be kept.'));t.onerror=()=>{};
  });
 }
 function entryCopy(source,id){
