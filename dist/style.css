@@ -418,3 +418,12 @@ h2 .count { font: 13px var(--sans); color: var(--muted); }
   .writing-sheet .tight-note { margin-bottom: 0; font-size: 11px; }
   .page-head.tight + .writing-layout { margin-top: 0; }
 }
+
+/* Recently deleted, and the choice to carry deleted entries in a file. */
+.deleted-card { padding: 16px 18px; margin-bottom: 12px; }
+.deleted-card h2 { font-size: 20px; margin: 0 0 4px; }
+.deleted-card p { margin-bottom: 8px; }
+.deleted-card .actions { margin-top: 10px; }
+.deleted-choice { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin-bottom: 16px; }
+.deleted-choice .small-note { margin: 0 0 6px; }
+.journal-menu .menu-panel a.btn { text-decoration: none; }

@@ -1,4 +1,5 @@
 import {clone,same,isObject,validateJourney} from './core.js';
+import {isDeleted,withDeletedAt,deletedApart,sortIncoming,sweptByNow} from './deleted.js';
 import {importEnvelopeMetadata,mergeEnvelopeMetadata,metadataFromSettings} from './envelope-metadata.js';
 let dbPromise;
 export function openDB(){if(!dbPromise)dbPromise=new Promise((resolve,reject)=>{const r=indexedDB.open('lwc-web-companion',1);r.onupgradeneeded=()=>{for(const name of ['entries','drafts','packs','settings'])r.result.createObjectStore(name,{keyPath:'id'});};r.onerror=()=>reject(Error('Storage could not open on this device. Download your writing before closing this page.'));r.onblocked=()=>reject(Error('Close other companion tabs, then reload to open storage.'));r.onsuccess=()=>{r.result.onversionchange=()=>r.result.close();resolve(r.result);};});return dbPromise;}
@@ -7,6 +8,59 @@ export async function all(store){const db=await openDB();return new Promise((res
 export async function readSnapshot(){const db=await openDB();return new Promise((resolve,reject)=>{const names=['entries','drafts','packs','settings'],t=db.transaction(names),requests=Object.fromEntries(names.map(name=>[name,t.objectStore(name).getAll()]));t.oncomplete=()=>resolve(Object.fromEntries(names.map(name=>[name,requests[name].result])));t.onabort=()=>reject(t.error||Error('Storage could not be read.'));t.onerror=()=>{};});}
 export async function put(store,value){const snapshot=clone(value),db=await openDB();return new Promise((resolve,reject)=>{const t=db.transaction(store,'readwrite');t.objectStore(store).put(snapshot);t.oncomplete=()=>resolve();t.onabort=()=>reject(t.error||Error('The save did not finish.'));t.onerror=()=>{};});}
 export async function remove(store,id){const db=await openDB();return new Promise((resolve,reject)=>{const t=db.transaction(store,'readwrite');t.objectStore(store).delete(id);t.oncomplete=()=>resolve();t.onabort=()=>reject(t.error||Error('The removal did not finish.'));t.onerror=()=>{};});}
+/**
+ * Move entries in or out of Recently deleted, all or none.
+ *
+ * Changes that one field on each row as it is stored NOW. Undo used to write
+ * back the copy this page was holding, so an Undo pressed after another tab had
+ * saved the entry replaced newer words with older ones and reported success.
+ * Ids that are no longer here are skipped; answers the ids that were changed.
+ */
+export async function setDeletedAt(ids,deletedAt){
+ const db=await openDB();
+ return new Promise((resolve,reject)=>{
+  const t=db.transaction('entries','readwrite'),s=t.objectStore('entries'),changed=[];
+  for(const id of new Set(ids)){const r=s.get(id);r.onsuccess=()=>{if(r.result===undefined)return;s.put(withDeletedAt(r.result,deletedAt));changed.push(id);};}
+  t.oncomplete=()=>resolve(changed);t.onabort=()=>reject(t.error||Error('Nothing was changed.'));t.onerror=()=>{};
+ });
+}
+/**
+ * Destroy one entry that is in Recently deleted. Shared by "Delete forever" and
+ * the sweep, so there is one set of precautions rather than two.
+ *
+ * It looks again inside the transaction: an entry put back in another tab since
+ * the list was read is no longer something anybody asked to destroy, and
+ * `due` lets the sweep ask its own question of the row as it is now. Its unsaved
+ * changes go with it. Words written after the deletion do not; they are let go
+ * of and kept as a draft of their own. Answers false when it left the entry.
+ */
+export async function destroyDeleted(id,due=()=>true){
+ const db=await openDB();
+ return new Promise((resolve,reject)=>{
+  const t=db.transaction(['entries','drafts'],'readwrite'),s=t.objectStore('entries'),ds=t.objectStore('drafts');let gone=false;
+  const r=s.get(id);
+  r.onsuccess=()=>{
+   const current=r.result;if(!isDeleted(current)||!due(current))return;
+   const all=ds.getAll();
+   all.onsuccess=()=>{
+    for(const draft of all.result){if(draft.entryId!==id)continue;if(String(draft.updatedAt)>current.deletedAt){const {entryId:_gone,...loose}=draft;ds.put(loose);}else ds.delete(draft.id);}
+    s.delete(id);gone=true;
+   };
+  };
+  t.oncomplete=()=>resolve(gone);t.onabort=()=>reject(t.error||Error('That could not be deleted. Nothing was changed.'));t.onerror=()=>{};
+ });
+}
+/**
+ * The one thing here that destroys writing without being asked at that moment,
+ * so it is small. An unreadable journal means it does nothing, and one entry
+ * that will not go is left for the next visit rather than stopping the rest.
+ */
+export async function sweepRecentlyDeleted(now=new Date()){
+ let due;try{due=sweptByNow(await all('entries'),now);}catch{return 0;}
+ let swept=0;
+ for(const entry of due){try{if(await destroyDeleted(entry.id,current=>sweptByNow([current],now).length===1))swept++;}catch{}}
+ return swept;
+}
 const snapshot=value=>value===undefined?undefined:clone(value);
 async function compareAndPut(store,value,expected,label){
  const next=clone(value),base=snapshot(expected),db=await openDB();
@@ -19,7 +73,8 @@ async function compareAndPut(store,value,expected,label){
 export function putDraft(value,expected){return compareAndPut('drafts',value,expected,'draft');}
 export function putPack(value,expected){return compareAndPut('packs',value,expected,'Sermon Pack draft');}
 export async function saveEntry(entry,draftId,expected,expectedDraft){
- const next=clone(entry),base=snapshot(expected),draftBase=snapshot(expectedDraft),db=await openDB();
+ // A saved entry is a live one, whatever the copy it was built from said.
+ const next=withDeletedAt(clone(entry),null),base=snapshot(expected),draftBase=snapshot(expectedDraft),db=await openDB();
  return new Promise((resolve,reject)=>{
   const t=db.transaction(['entries','drafts'],'readwrite'),s=t.objectStore('entries'),ds=t.objectStore('drafts');let message;
   const r=s.get(next.id);
@@ -86,7 +141,18 @@ export function planStoredImport(incoming,existing,store='entries'){
  return incoming.map(entry=>{
   const source=clone(entry),current=byId.get(source.id);
   const duplicate=same(current,source)||saved.some(row=>identicalCopy(source,row,store));
-  return {entry,status:duplicate?'duplicate':current?'conflict':'new'};
+  if(duplicate)return {entry,status:'duplicate'};
+  if(store==='entries'&&current){
+   const apart=deletedApart(current,source);
+   if(apart)return {entry,status:apart==='stays'?'duplicate':'returns',id:current.id};
+  }
+  if(store==='entries'){
+   /* A separate copy made by an earlier import and then deleted. Without this
+      the same file would add another copy every time it was opened. */
+   const copy=saved.find(row=>isDeleted(row)&&identicalCopy(withDeletedAt(source,null),withDeletedAt(row,null),store));
+   if(copy)return {entry,status:isDeleted(source)?'duplicate':'returns',id:copy.id};
+  }
+  return {entry,status:current?'conflict':'new'};
  });
 }
 function freshId(used,prefix=''){for(let attempt=0;attempt<16;attempt++){const id=prefix+crypto.randomUUID();if(!used.has(id)){used.add(id);return id;}}throw Error('Could not create a separate import copy.');}
@@ -95,21 +161,25 @@ export async function importJourney(journey,keepCopies=true){
  return new Promise((resolve,reject)=>{
   const t=db.transaction(['entries','drafts','settings'],'readwrite');
   const requests=Object.fromEntries(['entries','drafts','settings'].map(name=>[name,t.objectStore(name).getAll()]));
-  const receipt={entriesAdded:0,entriesSkipped:0,entryCopies:0,draftsAdded:0,draftsSkipped:0,draftCopies:0,metadataMapsAdded:0};let pending=3;
+  const receipt={entriesAdded:0,entriesSkipped:0,entryCopies:0,draftsAdded:0,draftsSkipped:0,draftCopies:0,metadataMapsAdded:0,recentlyDeletedAdded:0,entriesReturned:0};let pending=3;
+  // One list of entries from here on: the deleted ones say so themselves.
+  const sorted=sortIncoming(incoming),arriving={entries:[...sorted.live,...sorted.deleted],drafts:incoming.drafts||[]};
   const ready=()=>{
    if(--pending)return;
    try{
-    const usedEntryIds=new Set([...requests.entries.result,...incoming.entries].map(row=>row.id));
+    const usedEntryIds=new Set([...requests.entries.result,...arriving.entries].map(row=>row.id));
     for(const draft of [...requests.drafts.result,...(incoming.drafts||[])]){if(draft.entryId)usedEntryIds.add(draft.entryId);if(draft._unmigrated?.companionEntry?.id)usedEntryIds.add(draft._unmigrated.companionEntry.id);}
     for(const store of ['entries','drafts']){
-     const existing=requests[store].result,rows=incoming[store]||[],used=new Set([...existing,...rows].map(row=>row.id));
+     const existing=requests[store].result,rows=arriving[store],used=new Set([...existing,...rows].map(row=>row.id));
      const added=store==='entries'?'entriesAdded':'draftsAdded',skipped=store==='entries'?'entriesSkipped':'draftsSkipped',copies=store==='entries'?'entryCopies':'draftCopies';
-     for(const {entry:source,status} of planStoredImport(rows,existing,store)){
+     for(const {entry:source,status,id} of planStoredImport(rows,existing,store)){
+      // It is already here, in Recently deleted. Taken out of it, not joined by a twin.
+      if(status==='returns'){t.objectStore(store).put(withDeletedAt(existing.find(row=>row.id===id),null));receipt.entriesReturned++;continue;}
       if(status==='duplicate'||(status==='conflict'&&!keepCopies)){receipt[skipped]++;continue;}
       let row=clone(source);
       if(status==='conflict'){row=store==='entries'?entryCopy(source,freshId(usedEntryIds)):draftCopy(source,freshId(used),freshId(usedEntryIds));receipt[copies]++;}
       // add() also prevents an unexpected identifier collision from overwriting any writing.
-      t.objectStore(store).add(row);receipt[added]++;
+      t.objectStore(store).add(row);if(isDeleted(row))receipt.recentlyDeletedAdded++;else receipt[added]++;
      }
     }
     const settings=requests.settings.result,existing=metadataFromSettings(settings),metadata=mergeEnvelopeMetadata(existing,importEnvelopeMetadata(incoming));

@@ -135,6 +135,22 @@ test('the warning belongs to the sheet that raised it, not to the next one', asy
   assert.equal((await entries()).length, 2);
 });
 
+/*
+  Two quick navigations fire two events, and by the time the first is heard the
+  address already says where the second went. Acting on both drew the page twice,
+  and the second drawing emptied a sheet somebody had begun to type on. It is
+  also what made the tests above fail about one run in five on a busy machine.
+*/
+test('an event for an address already left behind does not redraw the sheet', async () => {
+  await clear();
+  await writeSheet('sermon', 'Still being written', 'Do not wipe this.');
+  const form = $('#entry-form');
+  w.dispatchEvent(new w.HashChangeEvent('hashchange', { newURL: 'https://companion.example/#home' }));
+  await new Promise((done) => setTimeout(done, 300));
+  assert.equal($('#entry-form'), form, 'the sheet was drawn again under the writer');
+  assert.equal(w.document.getElementById('notes').value, 'Do not wipe this.');
+});
+
 test('an entry whose words differ is never mistaken for a copy', async () => {
   await clear();
   await writeSheet('sermon', 'On patience', 'Waiting is not wasted.');

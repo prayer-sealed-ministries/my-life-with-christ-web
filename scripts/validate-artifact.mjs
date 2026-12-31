@@ -57,6 +57,7 @@ const REQUIRED_FILES = [
   'storage.js',
   'archive.js',
   'transfer.js',
+  'deleted.js',
   'envelope-metadata.js',
   'save-queue.js',
   'scripture.js',
