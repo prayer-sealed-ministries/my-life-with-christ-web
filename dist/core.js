@@ -202,9 +202,17 @@ export function planImport(incoming,existing){const mine=new Map(existing.map(e=
 const ENTRY_ONLY_FORM_FIELDS=['tags','visibility','updatedAt','_unmigrated','source'];
 const formWithoutEntryFields=form=>{const out={...form};for(const key of ENTRY_ONLY_FORM_FIELDS)delete out[key];return out;};
 export function entryDraft(entry,prior){const {id,createdAt,tags:_tags,visibility:_visibility,updatedAt:_updatedAt,_unmigrated:_unmigrated,source:_source,...rest}=entry;return {...(prior?clone(prior):{}),id:prior?.id||crypto.randomUUID(),...(prior?.entryId?{entryId:prior.entryId}:{}),createdAt:prior?.createdAt||createdAt,updatedAt:new Date().toISOString(),form:{...(prior?.form?formWithoutEntryFields(clone(prior.form)):{}),...rest,links:entry.links.map(link=>({...clone(link),label:typeof link.label==='string'?link.label:'',capturedTitle:typeof link.capturedTitle==='string'?link.capturedTitle:''})),tagsText:entry.tags.join(', '),sourceMaterial:entry.sourceMaterial||null},_unmigrated:{...(prior?._unmigrated||{}),companionEntry:clone(entry)}};}
-export function draftEntry(d){validateDraft(d);const prior=d._unmigrated?.companionEntry;const e=prior&&isObject(prior)?clone(prior):newEntry(d.form.kind);for(const k of ['kind','title','date','place','speaker','sermonSeries','notes','reflection','prayer','anchors','scriptureRefs','links','forDescendants'])if(d.form[k]!==undefined)e[k]=clone(d.form[k]);e.tags=d.form.tagsText.split(',').map(s=>s.trim()).filter(Boolean);
+/*
+ * `base` is the saved entry the draft belongs to. A draft written by the app
+ * carries only its form, so everything a form does not hold — the id above all —
+ * comes from there. It used to come from a blank entry, and the save was then
+ * refused as a change made in another tab.
+ */
+export function draftEntry(d,base){validateDraft(d);const carried=d._unmigrated?.companionEntry,prior=isObject(carried)?carried:base;const e=prior?clone(prior):newEntry(d.form.kind);for(const k of ['kind','title','date','place','speaker','sermonSeries','notes','reflection','prayer','anchors','scriptureRefs','links','forDescendants'])if(d.form[k]!==undefined)e[k]=clone(d.form[k]);e.tags=d.form.tagsText.split(',').map(s=>s.trim()).filter(Boolean);
  // The form is the newer statement. A null here means the reader removed the provided notes, so a copy kept on the carried entry must not bring them back.
- if(d.form.sourceMaterial)e.sourceMaterial=clone(d.form.sourceMaterial);else delete e.sourceMaterial;return e;}
+ if(d.form.sourceMaterial)e.sourceMaterial=clone(d.form.sourceMaterial);else delete e.sourceMaterial;
+ // Empty means the link was taken off. A draft that says nothing about one, as an older version writes it, has not taken it off.
+ if(typeof d.form.continues==='string')e.continues=d.form.continues;return e;}
 export async function sha256(bytes){const b=typeof bytes==='string'?enc.encode(bytes):bytes;return [...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(n=>n.toString(16).padStart(2,'0')).join('');}
 function b64(bytes){let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s);}
 function unb64(s,maxBytes){

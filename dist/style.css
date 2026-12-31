@@ -427,3 +427,11 @@ h2 .count { font: 13px var(--sans); color: var(--muted); }
 .deleted-choice { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; margin-bottom: 16px; }
 .deleted-choice .small-note { margin: 0 0 6px; }
 .journal-menu .menu-panel a.btn { text-decoration: none; }
+
+/* Where a story came from and where it went, above the entry and above the sheet. */
+.story-links { border: 1px solid var(--line); border-radius: 7px; background: var(--white); padding: 10px 18px; margin-bottom: 17px; font-size: 13px; overflow-wrap: anywhere; }
+.story-links p { margin: 6px 0; }
+.story-links ul { margin: 4px 0 6px; padding-left: 20px; }
+.story-links a { text-underline-offset: 3px; }
+.story-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 16px; }
+.story-row .btn { padding-left: 0; padding-right: 0; min-height: 44px; }

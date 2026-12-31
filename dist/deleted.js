@@ -6,7 +6,8 @@
  * is what every entry ever written already says. Everything here is pure; the
  * writes are in storage.js, and `now` is passed in so a test can choose it.
  */
-import {clone,same,parseJSON,validateJourney,MAX_BYTES} from './core.js';
+import {clone,parseJSON,validateJourney,MAX_BYTES} from './core.js';
+import {sameEntry} from './story.js';
 
 export const RECENTLY_DELETED_DAYS=30;
 /** How long after opening the journal the sweep waits, so arriving never pays for it. */
@@ -53,7 +54,7 @@ export function visibleDrafts(drafts,entries){
  */
 export function deletedApart(current,arriving){
  if(current.deletedAt===arriving.deletedAt)return null;
- if(!same(withDeletedAt(current,null),withDeletedAt(arriving,null)))return null;
+ if(!sameEntry(withDeletedAt(current,null),withDeletedAt(arriving,null)))return null;
  return isDeleted(current)&&!isDeleted(arriving)?'comes-back':'stays';
 }
 

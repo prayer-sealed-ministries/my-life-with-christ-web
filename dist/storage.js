@@ -1,5 +1,6 @@
 import {clone,same,isObject,validateJourney} from './core.js';
 import {isDeleted,withDeletedAt,deletedApart,sortIncoming,sweptByNow} from './deleted.js';
+import {COPY_MARK,storyLink,liftStory,liftDraftStory,sameEntry,sameDraft,joinStories,followNewIds,settleLink,withoutLoops} from './story.js';
 import {importEnvelopeMetadata,mergeEnvelopeMetadata,metadataFromSettings} from './envelope-metadata.js';
 let dbPromise;
 export function openDB(){if(!dbPromise)dbPromise=new Promise((resolve,reject)=>{const r=indexedDB.open('lwc-web-companion',1);r.onupgradeneeded=()=>{for(const name of ['entries','drafts','packs','settings'])r.result.createObjectStore(name,{keyPath:'id'});};r.onerror=()=>reject(Error('Storage could not open on this device. Download your writing before closing this page.'));r.onblocked=()=>reject(Error('Close other companion tabs, then reload to open storage.'));r.onsuccess=()=>{r.result.onversionchange=()=>r.result.close();resolve(r.result);};});return dbPromise;}
@@ -74,18 +75,21 @@ export function putDraft(value,expected){return compareAndPut('drafts',value,exp
 export function putPack(value,expected){return compareAndPut('packs',value,expected,'Sermon Pack draft');}
 export async function saveEntry(entry,draftId,expected,expectedDraft){
  // A saved entry is a live one, whatever the copy it was built from said.
- const next=withDeletedAt(clone(entry),null),base=snapshot(expected),draftBase=snapshot(expectedDraft),db=await openDB();
+ const next=settleLink(withDeletedAt(clone(entry),null),expected),base=snapshot(expected),draftBase=snapshot(expectedDraft),db=await openDB();
  return new Promise((resolve,reject)=>{
   const t=db.transaction(['entries','drafts'],'readwrite'),s=t.objectStore('entries'),ds=t.objectStore('drafts');let message;
+  /* A saved entry's link never points anywhere new, so only a first save could
+     close a circle, and only when a file already named this entry's id. */
+  const write=()=>{if(base||storyLink(next)===undefined){s.put(next);return;}const all=s.getAll();all.onsuccess=()=>s.put(withoutLoops([next],all.result).entries[0]);};
   const r=s.get(next.id);
   r.onsuccess=()=>{
    if(!same(snapshot(r.result),base)){message='This entry changed in another tab. Reopen it before saving.';t.abort();return;}
-   if(!draftId){s.put(next);return;}
+   if(!draftId){write();return;}
    const d=ds.get(draftId);
    d.onsuccess=()=>{
     // A missing snapshot must never authorize deleting another tab's draft.
     if(!same(snapshot(d.result),draftBase)){message='This draft changed in another tab. Download your current writing before reopening it.';t.abort();return;}
-    s.put(next);ds.delete(draftId);
+    write();ds.delete(draftId);
    };
   };
   t.oncomplete=()=>resolve();t.onabort=()=>reject(Error(message||'Could not save.'));t.onerror=()=>{};
@@ -130,18 +134,21 @@ function draftCopy(source,id,entryId){
 }
 function identicalCopy(source,saved,store){
  if(saved.id===source.id)return false;
- if(store==='entries')return saved._unmigrated?.companionOriginalId===source.id&&same(saved,entryCopy(source,saved.id));
+ if(store==='entries')return saved._unmigrated?.companionOriginalId===source.id&&sameEntry(saved,entryCopy(source,saved.id));
  const original=saved._unmigrated?.companionOriginalDraft;
  if(original?.id!==source.id||!same(original,source))return false;
- return same(saved,draftCopy(source,saved.id,saved._unmigrated?.companionEntry?.id));
+ return sameDraft(saved,draftCopy(source,saved.id,saved._unmigrated?.companionEntry?.id));
 }
 export function planStoredImport(incoming,existing,store='entries'){
  if(!['entries','drafts'].includes(store))throw Error('Choose entries or drafts for import review.');
- const saved=existing.map(clone),byId=new Map(saved.map(row=>[row.id,row]));
+ const isEntry=store==='entries',lift=isEntry?liftStory:liftDraftStory,alike=isEntry?sameEntry:sameDraft;
+ const saved=existing.map(row=>lift(clone(row))),byId=new Map(saved.map(row=>[row.id,row]));
  return incoming.map(entry=>{
-  const source=clone(entry),current=byId.get(source.id);
-  const duplicate=same(current,source)||saved.some(row=>identicalCopy(source,row,store));
-  if(duplicate)return {entry,status:'duplicate'};
+  const source=lift(clone(entry)),current=byId.get(source.id);
+  if(alike(current,source))return {entry,status:'duplicate'};
+  // Already here as the separate copy an earlier import made. Its id is what a follow-up in this file should name.
+  const kept=saved.find(row=>identicalCopy(source,row,store));
+  if(kept)return {entry,status:'duplicate',...(isEntry?{id:kept.id}:{})};
   if(store==='entries'&&current){
    const apart=deletedApart(current,source);
    if(apart)return {entry,status:apart==='stays'?'duplicate':'returns',id:current.id};
@@ -155,32 +162,42 @@ export function planStoredImport(incoming,existing,store='entries'){
   return {entry,status:current?'conflict':'new'};
  });
 }
-function freshId(used,prefix=''){for(let attempt=0;attempt<16;attempt++){const id=prefix+crypto.randomUUID();if(!used.has(id)){used.add(id);return id;}}throw Error('Could not create a separate import copy.');}
+function freshId(used,make=()=>crypto.randomUUID()){for(let attempt=0;attempt<16;attempt++){const id=make();if(!used.has(id)){used.add(id);return id;}}throw Error('Could not create a separate import copy.');}
+/* The original id stays readable in the copy's, as in the app, so a link that
+   follows the copy is still known for the link it was. An id too long for that
+   gets one of its own: an entry is always kept, whatever happens to a link. */
+const copyId=(source,used)=>freshId(used,source.id.length>160?undefined:()=>source.id+COPY_MARK+crypto.randomUUID().replaceAll('-','').slice(0,16));
 export async function importJourney(journey,keepCopies=true){
  const incoming=validateJourney(clone(journey)),db=await openDB();
  return new Promise((resolve,reject)=>{
   const t=db.transaction(['entries','drafts','settings'],'readwrite');
   const requests=Object.fromEntries(['entries','drafts','settings'].map(name=>[name,t.objectStore(name).getAll()]));
-  const receipt={entriesAdded:0,entriesSkipped:0,entryCopies:0,draftsAdded:0,draftsSkipped:0,draftCopies:0,metadataMapsAdded:0,recentlyDeletedAdded:0,entriesReturned:0};let pending=3;
+  const receipt={entriesAdded:0,entriesSkipped:0,entryCopies:0,draftsAdded:0,draftsSkipped:0,draftCopies:0,metadataMapsAdded:0,recentlyDeletedAdded:0,entriesReturned:0,linksRefused:0};let pending=3;
   // One list of entries from here on: the deleted ones say so themselves.
-  const sorted=sortIncoming(incoming),arriving={entries:[...sorted.live,...sorted.deleted],drafts:incoming.drafts||[]};
+  const sorted=sortIncoming(incoming),arriving={entries:[...sorted.live,...sorted.deleted].map(liftStory),drafts:(incoming.drafts||[]).map(liftDraftStory)};
   const ready=()=>{
    if(--pending)return;
    try{
     const usedEntryIds=new Set([...requests.entries.result,...arriving.entries].map(row=>row.id));
     for(const draft of [...requests.drafts.result,...(incoming.drafts||[])]){if(draft.entryId)usedEntryIds.add(draft.entryId);if(draft._unmigrated?.companionEntry?.id)usedEntryIds.add(draft._unmigrated.companionEntry.id);}
+    const newIds=new Map();
     for(const store of ['entries','drafts']){
      const existing=requests[store].result,rows=arriving[store],used=new Set([...existing,...rows].map(row=>row.id));
      const added=store==='entries'?'entriesAdded':'draftsAdded',skipped=store==='entries'?'entriesSkipped':'draftsSkipped',copies=store==='entries'?'entryCopies':'draftCopies';
+     const toAdd=[];
      for(const {entry:source,status,id} of planStoredImport(rows,existing,store)){
+      if(store==='entries'&&id!==undefined&&id!==source.id)newIds.set(source.id,id);
       // It is already here, in Recently deleted. Taken out of it, not joined by a twin.
       if(status==='returns'){t.objectStore(store).put(withDeletedAt(existing.find(row=>row.id===id),null));receipt.entriesReturned++;continue;}
       if(status==='duplicate'||(status==='conflict'&&!keepCopies)){receipt[skipped]++;continue;}
       let row=clone(source);
-      if(status==='conflict'){row=store==='entries'?entryCopy(source,freshId(usedEntryIds)):draftCopy(source,freshId(used),freshId(usedEntryIds));receipt[copies]++;}
-      // add() also prevents an unexpected identifier collision from overwriting any writing.
-      t.objectStore(store).add(row);if(isDeleted(row))receipt.recentlyDeletedAdded++;else receipt[added]++;
+      if(status==='conflict'){row=store==='entries'?entryCopy(source,copyId(source,usedEntryIds)):draftCopy(source,freshId(used),freshId(usedEntryIds));if(store==='entries')newIds.set(source.id,row.id);receipt[copies]++;}
+      toAdd.push(row);if(isDeleted(row))receipt.recentlyDeletedAdded++;else receipt[added]++;
      }
+     let rowsToWrite=toAdd.map(row=>store==='drafts'?followNewIds(row,newIds):row);
+     if(store==='entries'){const story=joinStories(toAdd,existing,newIds);rowsToWrite=story.entries;receipt.linksRefused=story.refused.length;}
+     // add() also prevents an unexpected identifier collision from overwriting any writing.
+     for(const row of rowsToWrite)t.objectStore(store).add(row);
     }
     const settings=requests.settings.result,existing=metadataFromSettings(settings),metadata=mergeEnvelopeMetadata(existing,importEnvelopeMetadata(incoming));
     receipt.metadataMapsAdded=metadata.length-existing.length;
