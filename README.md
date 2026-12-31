@@ -25,7 +25,7 @@ they ship, start here and export your journal to carry it into the app.
 - Version 1 `journey-export` JSON downloads, compatible with the existing app importer.
 - JSON and checked ZIP journal imports, with review before saving. Identical entries are skipped; changed entries can be retained as separate copies.
 - Guided transfer with separate entry/draft selection, inclusive date ranges, complete content review, and plain JSON or locally encrypted `.lwc` files.
-- Readable single/multiple-entry sharing copies with reflection/prayer excluded until explicitly selected.
+- Sharing one entry or several, with the app's choices, defaults and preview: reflections, prayers and provided notes stay out until ticked, every time. As text, a text file, or a PDF through the browser's print window.
 - Full backups preserve unknown journal metadata, including empty journals; partial transfers exclude unrelated opaque metadata. Shared golden vectors align with the native schema-3 review code, not necessarily older installed editions.
 - Atomic multi-store backup snapshots and settled autosave prevent premature save feedback and inconsistent entry/draft views.
 - Accurate committed import receipts and repeat-safe conflict copies for saved entries and unfinished drafts.

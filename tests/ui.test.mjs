@@ -102,7 +102,7 @@ test('wired UI writes and reloads drafts, saves separate fields, exports and cre
 });
 
 test('readable sharing requires explicit private-field choices and restores dialog focus',async()=>{
- const e=(await db.all('entries'))[0];await go('#entry/'+e.id);const trigger=$('[data-action="markdown"]');trigger.focus();click('[data-action="markdown"]');
+ const e=(await db.all('entries'))[0];await go('#entry/'+e.id);const trigger=$('[data-action="share-entry"]');trigger.focus();click('[data-action="share-entry"]');
  assert.equal($('#share-reflection').checked,false);assert.equal($('#share-prayer').checked,false);assert.ok(!text('#share-preview').includes(e.prayer));assert.ok(!text('#share-preview').includes(e.reflection));
  assert.equal($('#dialog').getAttribute('aria-labelledby'),'dialog-heading');const check=$('#share-reflection');check.checked=true;check.dispatchEvent(new w.Event('change',{bubbles:true}));assert.ok(text('#share-preview').includes(e.reflection));assert.ok(!text('#share-preview').includes(e.prayer));click('#share-download');assert.ok((await downloads.at(-1).text()).includes(e.reflection));assert.ok(!(await downloads.at(-1).text()).includes(e.prayer));assert.equal(document.activeElement,trigger);
 });

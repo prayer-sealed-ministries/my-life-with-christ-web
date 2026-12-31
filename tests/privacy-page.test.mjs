@@ -71,9 +71,21 @@ test('one h1, and it names the policy', () => {
   assert.match(doc.title, /Privacy Policy/);
 });
 
+test('every line of the policy header reached the page', () => {
+  const meta = [...parse(markdown).meta];
+  assert.ok(meta.length >= 4, 'the header did not load');
+  const page = doc.body.textContent.replace(/\s+/g, ' ');
+  for (const [key, value] of meta) {
+    const plain = value.replaceAll('**', '').replace(/\s+/g, ' ').trim();
+    assert.ok(page.includes(plain), `missing from the page: ${key}: ${plain.slice(0, 60)}…`);
+  }
+  // Kept until the iPhone app is in the App Store. Then the policy says so and this goes.
+  assert.match(page, /Not released yet: the iPhone app\./);
+});
+
 test('the date a reader sees is the date in the markdown', () => {
   const updated = parse(markdown).meta.get('Last updated');
-  assert.equal(updated, '29 December 2026');
+  assert.equal(updated, '31 December 2026');
   assert.ok(text.includes(updated) || doc.body.textContent.includes(updated),
     'the page does not show the policy date');
 });

@@ -409,7 +409,7 @@ test('long fictional titles are preserved as text across entry, draft, selection
   await waitFor(() => document.querySelectorAll('.draft-banner strong').length > 0, 'the drafts tab');
   assert.ok([...document.querySelectorAll('.draft-banner strong')].some(element => element.textContent === longTitle));
   await go('#entry/' + entry.id);
-  click('[data-action="markdown"]');
+  click('[data-action="share-entry"]');
   assert.ok(node('#share-preview').textContent.includes(longTitle));
   closeDialog();
 });

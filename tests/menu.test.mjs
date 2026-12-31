@@ -162,7 +162,7 @@ test('More is a page of its own, for the tab that opens it', async () => {
   const rows = all('.more-row');
   assert.ok(rows.length >= 8, `More lists only ${rows.length} things`);
   const hrefs = rows.filter((r) => r.tagName === 'A').map((r) => r.getAttribute('href'));
-  assert.deepEqual(hrefs, ['#transfer', '#import', '#church', '#privacy', '#guide', '#about', '#support']);
+  assert.deepEqual(hrefs, ['#transfer', '#import', '#deleted', '#church', '#privacy', '#check', '#guide', '#about', '#support']);
   assert.ok($('.more-row[data-action="backup-all"]'), 'the backup is not on the More page');
 });
 

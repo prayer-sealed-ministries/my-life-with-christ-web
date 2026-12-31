@@ -164,13 +164,13 @@ export function validateEntry(e){
  if(!Array.isArray(e.anchors)||!Array.isArray(e.links)||!strings(e.tags)||!strings(e.scriptureRefs))throw Error('An entry contains invalid references, links, or tags.');
  for(const a of e.anchors){if(!isObject(a)||!['scripture','topic','book'].includes(a.kind))throw Error('An entry contains an unsupported anchor.');if(a.kind==='topic'&&typeof a.topicId!=='string')throw Error('Invalid topic anchor.');if(a.kind!=='topic'&&typeof a.book!=='string')throw Error('Invalid book anchor.');if(a.kind==='scripture'&&!['chapterStart','chapterEnd','verseStart','verseEnd'].every(k=>Number.isInteger(a[k])&&a[k]>0))throw Error('Invalid Scripture anchor.');}
  for(const l of e.links)if(!isObject(l)||typeof l.url!=='string')throw Error('An entry contains an invalid link.');
- for(const k of ['place','speaker','sermonSeries','prayer'])if(e[k]!==undefined&&typeof e[k]!=='string')throw Error('An entry contains an invalid '+k+' field.');
+ for(const k of ['place','speaker','sermonSeries','prayer','deletedAt'])if(e[k]!==undefined&&typeof e[k]!=='string')throw Error('An entry contains an invalid '+k+' field.');
  if(e.sourceMaterial!==undefined){const m=e.sourceMaterial;if(!isObject(m)||typeof m.body!=='string'||typeof m.filename!=='string'||typeof m.importedAt!=='string'||!['txt','markdown','pdf','docx','sermon-notes-json'].includes(m.format))throw Error('Provided notes are malformed. Keep the original file.');}
  if(typeof e.forDescendants!=='boolean'||!['private','shared'].includes(e.visibility))throw Error('An entry contains invalid preferences.');
  return e;
 }
 export function validateDraft(d){if(!isObject(d)||typeof d.id!=='string'||!d.id||!isObject(d.form))throw Error('An unfinished draft is malformed. Keep the original file.');const f=d.form;for(const k of ['kind','title','date','place','speaker','sermonSeries','notes','reflection','prayer','tagsText'])if(typeof f[k]!=='string')throw Error('A draft is missing '+k+'. Nothing was imported.');if(!Object.hasOwn(KINDS,f.kind)||!Array.isArray(f.links)||!Array.isArray(f.anchors)||!strings(f.scriptureRefs))throw Error('A draft has an unsupported shape.');return d;}
-export function validateJourney(raw){if(!isObject(raw)||raw.format!=='journey-export'||raw.version!==1||!Array.isArray(raw.entries))throw Error('Choose a My Life With Christ journal export (version 1).');if(raw.entries.length>5000)throw Error('Please export fewer than 5,000 entries at a time.');const ids=new Set();for(const e of raw.entries){validateEntry(e);if(ids.has(e.id))throw Error('This file repeats an entry identifier. Nothing was imported.');ids.add(e.id);}if(raw.drafts!==undefined&&!Array.isArray(raw.drafts))throw Error('The draft list is malformed.');const draftIds=new Set();if((raw.drafts||[]).length>5000)throw Error('Choose fewer than 5,000 drafts at a time.');for(const d of raw.drafts||[]){validateDraft(d);if(draftIds.has(d.id))throw Error('This file repeats a draft identifier. Nothing was imported.');draftIds.add(d.id);}return raw;}
+export function validateJourney(raw){if(!isObject(raw)||raw.format!=='journey-export'||raw.version!==1||!Array.isArray(raw.entries))throw Error('Choose a My Life With Christ journal export (version 1).');if(raw.entries.length>5000)throw Error('Please export fewer than 5,000 entries at a time.');const ids=new Set();if(raw.recentlyDeleted!==undefined&&!Array.isArray(raw.recentlyDeleted))throw Error('The recently deleted list is malformed. Nothing was imported.');if((raw.recentlyDeleted||[]).length>5000)throw Error('Choose fewer than 5,000 deleted entries at a time.');for(const e of [...raw.entries,...(raw.recentlyDeleted||[])]){validateEntry(e);if(ids.has(e.id))throw Error('This file repeats an entry identifier. Nothing was imported.');ids.add(e.id);}if(raw.drafts!==undefined&&!Array.isArray(raw.drafts))throw Error('The draft list is malformed.');const draftIds=new Set();if((raw.drafts||[]).length>5000)throw Error('Choose fewer than 5,000 drafts at a time.');for(const d of raw.drafts||[]){validateDraft(d);if(draftIds.has(d.id))throw Error('This file repeats a draft identifier. Nothing was imported.');draftIds.add(d.id);}return raw;}
 export function makeJourney(entries,drafts=[],partial=false){const out={format:'journey-export',version:1,exportedAt:new Date().toISOString(),...(partial?{filter:{}}:{}),entries:clone(entries),...(drafts.length?{drafts:clone(drafts)}:{})};validateJourney(out);if(enc.encode(JSON.stringify(out)).length>MAX_BYTES)throw Error('Choose fewer entries for this transfer (16 MB maximum).');return out;}
 export function validateSermon(raw){if(!isObject(raw)||raw.format!==SERMON_FORMAT||raw.version!==1)throw Error('Choose a sermon-notes file in version 1.');if(typeof raw.bodyMarkdown!=='string'||!raw.bodyMarkdown.trim())throw Error('Add the provided notes before downloading this pack.');if(raw.bodyMarkdown.length>200000)throw Error('Provided notes must be under 200,000 characters.');for(const k of ['title','church','speaker'])if(raw[k]!==undefined&&typeof raw[k]!=='string')throw Error('The '+k+' field must be text.');if(raw.date&&!validDate(raw.date))throw Error('Choose a real sermon date.');if(raw.scripture!==undefined&&!strings(raw.scripture))throw Error('Scripture references must be text.');if(raw.scripture&&(raw.scripture.length>25||raw.scripture.some(s=>s.length>200)))throw Error('Use at most 25 Scripture references, each under 200 characters, so the app can retain them all.');if(enc.encode(JSON.stringify(raw)).length>8*1024*1024)throw Error('A Sermon Pack must be under 8 MB.');return raw;}
 export async function sermonEntry(raw,filename,bytes){const {material,suggested}=await packMaterial(raw,filename,bytes);const e=newEntry('sermon');e.title=suggested.title;e.date=suggested.date||e.date;e.place=suggested.church;e.speaker=suggested.speaker;e.scriptureRefs=suggested.scripture;e.sourceMaterial=material;return e;}
@@ -202,9 +202,17 @@ export function planImport(incoming,existing){const mine=new Map(existing.map(e=
 const ENTRY_ONLY_FORM_FIELDS=['tags','visibility','updatedAt','_unmigrated','source'];
 const formWithoutEntryFields=form=>{const out={...form};for(const key of ENTRY_ONLY_FORM_FIELDS)delete out[key];return out;};
 export function entryDraft(entry,prior){const {id,createdAt,tags:_tags,visibility:_visibility,updatedAt:_updatedAt,_unmigrated:_unmigrated,source:_source,...rest}=entry;return {...(prior?clone(prior):{}),id:prior?.id||crypto.randomUUID(),...(prior?.entryId?{entryId:prior.entryId}:{}),createdAt:prior?.createdAt||createdAt,updatedAt:new Date().toISOString(),form:{...(prior?.form?formWithoutEntryFields(clone(prior.form)):{}),...rest,links:entry.links.map(link=>({...clone(link),label:typeof link.label==='string'?link.label:'',capturedTitle:typeof link.capturedTitle==='string'?link.capturedTitle:''})),tagsText:entry.tags.join(', '),sourceMaterial:entry.sourceMaterial||null},_unmigrated:{...(prior?._unmigrated||{}),companionEntry:clone(entry)}};}
-export function draftEntry(d){validateDraft(d);const prior=d._unmigrated?.companionEntry;const e=prior&&isObject(prior)?clone(prior):newEntry(d.form.kind);for(const k of ['kind','title','date','place','speaker','sermonSeries','notes','reflection','prayer','anchors','scriptureRefs','links','forDescendants'])if(d.form[k]!==undefined)e[k]=clone(d.form[k]);e.tags=d.form.tagsText.split(',').map(s=>s.trim()).filter(Boolean);
+/*
+ * `base` is the saved entry the draft belongs to. A draft written by the app
+ * carries only its form, so everything a form does not hold — the id above all —
+ * comes from there. It used to come from a blank entry, and the save was then
+ * refused as a change made in another tab.
+ */
+export function draftEntry(d,base){validateDraft(d);const carried=d._unmigrated?.companionEntry,prior=isObject(carried)?carried:base;const e=prior?clone(prior):newEntry(d.form.kind);for(const k of ['kind','title','date','place','speaker','sermonSeries','notes','reflection','prayer','anchors','scriptureRefs','links','forDescendants'])if(d.form[k]!==undefined)e[k]=clone(d.form[k]);e.tags=d.form.tagsText.split(',').map(s=>s.trim()).filter(Boolean);
  // The form is the newer statement. A null here means the reader removed the provided notes, so a copy kept on the carried entry must not bring them back.
- if(d.form.sourceMaterial)e.sourceMaterial=clone(d.form.sourceMaterial);else delete e.sourceMaterial;return e;}
+ if(d.form.sourceMaterial)e.sourceMaterial=clone(d.form.sourceMaterial);else delete e.sourceMaterial;
+ // Empty means the link was taken off. A draft that says nothing about one, as an older version writes it, has not taken it off.
+ if(typeof d.form.continues==='string')e.continues=d.form.continues;return e;}
 export async function sha256(bytes){const b=typeof bytes==='string'?enc.encode(bytes):bytes;return [...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(n=>n.toString(16).padStart(2,'0')).join('');}
 function b64(bytes){let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s);}
 function unb64(s,maxBytes){
@@ -232,23 +240,6 @@ export async function unprotect(raw,pass){
  const {salt,iv,data}=validateProtected(raw);passwordBytes(pass);
  try{const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:AAD,tagLength:128},await key(pass,salt,'decrypt'),data);return validateJourney(parseJSON(dec.decode(plain)));}
  catch{throw Error('Could not unlock this file. Check the password and that the file is complete.');}
-}
-// Readable copies are for sharing. Private fields require an explicit inclusion choice.
-export function markdown(entry,{reflection=false,prayer=false,provided=true,passageHeading=''}={}){
- const {main,references}=scriptureOf(entry);
- const parts=['# '+(entry.title||'Untitled entry'),'',entry.date+' · '+KINDS[entry.kind],''];
- /*
-   The passage's heading is looked up by the caller and handed in, because this
-   module has no Scripture data and should not acquire any. Nothing is stored:
-   a readable copy simply says "The Seventh Day — Genesis 2:1-3" where the
-   entry is filed under a passage that has a heading.
- */
- if(main)parts.push('Main Scripture: '+(passageHeading||main));
- for(const link of entry.links||[])if(isObject(link)&&typeof link.url==='string')parts.push('Link: '+link.url+(link.capturedTitle||link.label?' — '+(link.capturedTitle||link.label):''));
- if(main||(entry.links||[]).length)parts.push('');
- // Reference notes are the reader's own words about other passages, so they travel with My notes rather than behind a private-field choice.
- const referenceText=references.map(r=>'**'+(r.reference||'Reference')+'**'+(r.note?' — '+r.note:'')).join('\n\n');
- for(const [label,value] of [['Provided notes',provided&&entry.sourceMaterial?.body],['My notes',entry.notes],['Reference notes',referenceText],['My reflection',reflection&&entry.reflection],['My prayer',prayer&&entry.prayer]])if(value)parts.push('## '+label,'',value,'');return parts.join('\n');
 }
 export function safeURL(value){try{const u=new URL(value);if(u.protocol!=='https:'||u.username||u.password||u.hash)throw Error();return u.href;}catch{throw Error('Use a public HTTPS link without a password or a fragment.');}}
 // Recovery accepts unfinished public outlines but never bypasses publication validation.

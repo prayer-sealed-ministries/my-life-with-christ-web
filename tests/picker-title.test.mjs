@@ -42,7 +42,7 @@ await import('../dist/app.js');
 await w.lwcReady;
 const db = await import('../dist/storage.js');
 const S = await import('../dist/scripture.js');
-const { markdown } = await import('../dist/core.js');
+const { PRIVATE_BY_DEFAULT, buildSharedEntry, renderSharedText } = await import('../dist/share.js');
 
 const SETTLE = 8000;
 const $ = (sel) => w.document.querySelector(sel);
@@ -201,8 +201,8 @@ test('the heading survives save and reopen, and reaches a readable copy', async 
   const sections = await S.loadSections();
   const anchor = (saved.anchors || []).find((a) => a?.kind === 'scripture');
   assert.ok(anchor, 'the saved entry carries no passage anchor');
-  const copy = markdown(saved, { passageHeading: heading });
-  assert.match(copy, /Main Scripture: .*The /);
+  const copy = renderSharedText(buildSharedEntry(saved, PRIVATE_BY_DEFAULT, { heading }));
+  assert.ok(copy.includes(heading), 'the shared page lost the passage heading');
 
   // And nothing about the saved shape changed: the heading is nowhere in it.
   assert.ok(!JSON.stringify(saved).includes(' — '), 'the heading was stored on the entry');

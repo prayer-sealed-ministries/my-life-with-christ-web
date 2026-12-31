@@ -165,21 +165,24 @@ test('legacy stored undefined fields compare like their JSON export instead of b
 });
 
 test('generated identifiers cannot overwrite originals or another incoming entry',async t=>{
- const original=newEntry(),another=newEntry();await storage.put('entries',original);
- const nextIds=[another.id,original.id,'fictional-safe-copy-id','fictional-safe-envelope-id'];
- t.mock.method(crypto,'randomUUID',()=>nextIds.shift()||'fictional-spare-id');
+ // A copy is named after its original, so the clash is staged in that form.
+ const original=newEntry(),copyNamed=letter=>original.id+'~conflict-'+letter.repeat(16),another={...newEntry(),id:copyNamed('a')},held={...newEntry(),id:copyNamed('b')};
+ await storage.put('entries',original);await storage.put('entries',held);
+ const next=['a','b','c'].map(letter=>letter.repeat(32));let asked=0;
+ t.mock.method(crypto,'randomUUID',()=>{asked++;return next.shift()||'fictional-spare-id';});
  const result=await storage.importJourney(makeJourney([{...clone(original),notes:'Changed fictional entry'},another]));
+ assert.ok(asked>=3,'neither clash was met, so this test proves nothing');
  assert.equal(result.entriesAdded,2);
- const entries=await storage.all('entries');assert.equal(entries.length,3);
- assert.deepEqual(entries.find(row=>row.id===original.id),original);
- assert.deepEqual(entries.find(row=>row.id===another.id),another);
- assert.equal(entries.find(row=>row.id==='fictional-safe-copy-id').notes,'Changed fictional entry');
+ const entries=await storage.all('entries');assert.equal(entries.length,4);
+ for(const kept of [original,another,held])assert.deepEqual(entries.find(row=>row.id===kept.id),kept);
+ assert.equal(entries.find(row=>row.id===copyNamed('c')).notes,'Changed fictional entry');
 });
 
 test('exhausted identifier generation aborts earlier queued writes without a partial import',async t=>{
- const original=newEntry(),fresh=newEntry();await storage.put('entries',original);const before=await snapshot();
+ const original=newEntry(),fresh=newEntry();await storage.put('entries',original);
+ await storage.put('entries',{...newEntry(),id:original.id+'~conflict-'+'a'.repeat(16)});const before=await snapshot();
  const journey=makeJourney([fresh,{...clone(original),notes:'Changed fictional entry'}]);
- t.mock.method(crypto,'randomUUID',()=>original.id);
+ t.mock.method(crypto,'randomUUID',()=>'a'.repeat(32));
  await assert.rejects(()=>storage.importJourney(journey),/Nothing was imported/);
  assert.deepEqual(await snapshot(),before);
 });

@@ -153,3 +153,26 @@ test('“Write about this passage” files an entry under the passage, and the p
  input('search','Ruth 1:1-5');assert.match(text('#search-status'),/^Showing 1 of /,'the passage reference finds the entry');input('search','');
  assert.equal(segmentTitle(ruth[0]),'Naomi Becomes a Widow');
 });
+
+test('a typed place is offered, agrees with the list, and Enter goes there',async()=>{
+ await go('#bible');input('book-filter','1 sam 17:4');
+ const link=$('#go-to-reference a');assert.equal(link.textContent,'Go to 1 Samuel 17:4');
+ const {segmentContaining}=await loadSections(),holds=segmentContaining('1-samuel',17,4);
+ assert.equal(link.getAttribute('href'),'#bible/1-samuel/'+holds.id);
+ assert.deepEqual([...document.querySelectorAll('.book-name')].map(n=>n.textContent),['1 Samuel']);assert.match(text('#books-status'),/^1 book matches/);
+ let followed=0;link.click=()=>{followed++;};
+ $('#book-filter').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));assert.equal(followed,1);
+ // A verse late in a chapter opens its own passage, not the one the chapter starts with.
+ const late=segmentContaining('1-samuel',17,50);assert.notEqual(late.id,segmentContaining('1-samuel',17,1).id);
+ input('book-filter','1 sam 17:50');assert.equal($('#go-to-reference a').getAttribute('href'),'#bible/1-samuel/'+late.id);
+ // A book is not a place: nothing is offered, and Enter guesses nothing.
+ for(const typed of ['john','1 samuel','John 99','zzz 3']){input('book-filter',typed);assert.equal($('#go-to-reference a'),null,typed);const before=w.location.hash;$('#book-filter').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));assert.equal(w.location.hash,before);}
+ input('book-filter','');
+});
+test('a book lists every chapter, and each number opens the passage that holds it',async()=>{
+ const {segmentContaining}=await loadSections();
+ for(const [book,chapters] of [['1-samuel',31],['jude',1]]){
+  await go('#bible/'+book);const links=[...document.querySelectorAll('.chapter-list a')];assert.equal(links.length,chapters);
+  links.forEach((a,i)=>{assert.equal(a.textContent,String(i+1));assert.equal(a.getAttribute('href'),`#bible/${book}/${segmentContaining(book,i+1,1).id}`);assert.match(a.getAttribute('aria-label'),new RegExp(` ${i+1}$`));});
+ }
+});

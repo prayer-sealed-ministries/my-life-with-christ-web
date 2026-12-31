@@ -35,6 +35,7 @@ await import('../dist/app.js');
 await w.lwcReady;
 const db = await import('../dist/storage.js');
 
+const live = async () => (await db.all('entries')).filter((e) => !e.deletedAt);
 const SETTLE = 8000;
 const $ = (sel) => w.document.querySelector(sel);
 const all = (sel) => [...w.document.querySelectorAll(sel)];
@@ -255,13 +256,14 @@ test('deleting removes what was ticked, and an undo puts the entry back', async 
   await waitFor(() => $('[data-action="confirm-delete"]'), 'the confirm');
   click('[data-action="confirm-delete"]');
 
-  await waitFor(async () => (await db.all('entries')).length === 1, 'the delete');
-  assert.equal((await db.all('entries'))[0].id, two.id);
+  await waitFor(async () => (await live()).length === 1, 'the delete');
+  assert.equal((await live())[0].id, two.id);
+  assert.equal((await db.all('entries')).length, 2, 'set aside, not destroyed');
   await waitFor(() => text('#main').includes('1 entry deleted.'), 'the undo offer');
   assert.match(text('#main'), /until you reload or close this page/);
 
   click('[data-action="undo-delete"]');
-  await waitFor(async () => (await db.all('entries')).length === 2, 'the undo');
+  await waitFor(async () => (await live()).length === 2, 'the undo');
 
   // The entry, not a copy of it: same id, same timestamps, same everything.
   const back = (await db.all('entries')).find((e) => e.id === one.id);
@@ -286,7 +288,8 @@ test('the undo can be dismissed, and then the entry stays gone', async () => {
 
   click('[data-action="dismiss-undo"]');
   await waitFor(() => !$('[data-action="undo-delete"]'), 'the offer to go');
-  assert.equal((await db.all('entries')).length, 0);
+  assert.equal((await live()).length, 0);
+  assert.equal((await db.all('entries')).length, 1, 'and it waits in Recently deleted');
 });
 
 test('every New entry button opens the choice, not a sermon', async () => {
@@ -303,4 +306,105 @@ test('every New entry button opens the choice, not a sermon', async () => {
   assert.deepEqual(choices, ['#write/sermon', '#write/reflection', '#write/prayer']);
   // And the editor is not open: this is a choice, not a blank sermon.
   assert.equal($('#entry-form'), null, '#write opened an editor instead of the choice');
+});
+
+/* ---- Recently deleted, driven from the page ---- */
+const DAY = 86_400_000;
+const dialogText = () => text('#dialog-body');
+
+test('a deleted entry is on no page but its own, and comes back whole', async () => {
+  await clearAll();
+  const [one] = await seed([{ kind: 'prayer', title: 'ZZJ Set aside', notes: 'zzfindme' }, { kind: 'sermon', title: 'ZZJ Kept' }]);
+  await go('#entry/' + one.id);
+  click('[data-action="delete-entry"]');
+  await waitFor(() => /waits in Recently deleted for 30 days/.test(dialogText()), 'the question');
+  click('[data-dialog="confirm"]');
+  await waitFor(() => $('[data-action="undo-delete"]'), 'the undo offer');
+
+  assert.doesNotMatch(text('#journal-results'), /Set aside/);
+  assert.equal(tab('prayer'), undefined, 'a tab counts a deleted entry');
+  assert.match(text('#entry-count'), /^1$/);
+  input('search', 'zzfindme');
+  await waitFor(() => /Showing 0 of 1/.test(text('#search-status')), 'search to look');
+  input('search', '');
+  await go('#home');
+  assert.doesNotMatch(text('#main'), /Set aside/);
+  await go('#transfer');
+  assert.match(text('#main'), /ZZJ Kept/);
+  assert.doesNotMatch(text('#main'), /Set aside/);
+  await go('#entry/' + one.id);
+  assert.match(text('#main'), /This entry was deleted\./);
+  await go('#write/edit/' + one.id);
+  assert.match(text('#main'), /This entry was deleted\./);
+
+  await go('#deleted');
+  assert.match(text('#main'), /ZZJ Set aside/);
+  assert.match(text('#main'), /30 days left/);
+  assert.match(text('#main'), /goes the next time you open it/);
+  click('[data-action="put-back"]');
+  await waitFor(() => /Nothing here/.test(text('#main')), 'the list to empty');
+  assert.deepEqual((await live()).find((e) => e.id === one.id), one, 'it came back changed');
+  await go('#journal');
+  assert.equal($('[data-action="undo-delete"]'), null, 'Undo still offers what is already back');
+});
+
+test('Delete forever asks first, and then it is gone', async () => {
+  await clearAll();
+  const [one] = await seed([{ kind: 'prayer', title: 'ZZJ For good' }]);
+  await db.setDeletedAt([one.id], new Date(Date.now() - 29.5 * DAY).toISOString());
+  await go('#deleted');
+  assert.match(text('#main'), /1 day left/);
+
+  click('[data-action="delete-forever"]');
+  await waitFor(() => /cannot be undone/.test(dialogText()), 'the question');
+  click('[data-dialog="cancel"]');
+  assert.equal((await db.all('entries')).length, 1, 'it went without a yes');
+
+  click('[data-action="delete-forever"]');
+  await waitFor(() => /cannot be undone/.test(dialogText()), 'the question again');
+  click('[data-dialog="confirm"]');
+  await waitFor(async () => (await db.all('entries')).length === 0, 'the entry to go');
+});
+
+test('a backup says how many deleted entries it leaves out, and takes them only when asked', async () => {
+  await clearAll();
+  const [, gone] = await seed([{ kind: 'sermon', title: 'ZZJ In the file' }, { kind: 'prayer', title: 'ZZJ Deleted one' }]);
+  await db.setDeletedAt([gone.id], new Date().toISOString());
+  await go('#more');
+  click('.more-row[data-action="backup-all"]');
+  await waitFor(() => $('#include-deleted'), 'the choice');
+  assert.equal($('#include-deleted').checked, false, 'on by default');
+  assert.match(text('#deleted-note'), /1 deleted entry will be left out/);
+  assert.doesNotMatch(text('#transfer-contents'), /ZZJ Deleted one/);
+
+  $('#include-deleted').checked = true;
+  $('#include-deleted').dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert.match(text('#deleted-note'), /in a separate list marked as deleted/);
+  assert.match(text('#transfer-contents'), /1 saved entries · 0 unfinished drafts · 1 recently deleted/);
+  assert.match(text('#transfer-contents'), /Recently deleted: ZZJ Deleted one/);
+
+  const blobs = [];
+  const RealBlob = globalThis.Blob;
+  globalThis.Blob = class extends RealBlob { constructor(parts, o) { super(parts, o); blobs.push(parts.join('')); } };
+  try { click('#download-confirm'); await waitFor(() => blobs.length, 'the file'); } finally { globalThis.Blob = RealBlob; }
+  const file = JSON.parse(blobs[0]);
+  assert.deepEqual([file.entries.length, file.recentlyDeleted.map((e) => e.id)], [1, [gone.id]]);
+});
+
+test('words typed after the entry was deleted elsewhere can still be saved', async () => {
+  await clearAll();
+  const [one] = await seed([{ kind: 'reflection', title: 'ZZJ Two tabs', notes: 'First' }]);
+  await go('#write/edit/' + one.id);
+  // The other tab deletes it while this one is open.
+  await db.setDeletedAt([one.id], new Date(Date.now() - 1000).toISOString());
+  input('title', 'ZZJ Two tabs, later');
+  await waitFor(async () => (await db.all('drafts')).length === 1, 'the draft');
+  const [draft] = await db.all('drafts');
+  await go('#write/draft/' + draft.id);
+  $('#entry-form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+  await waitFor(async () => (await live()).length === 1, 'the words to be saved');
+  assert.equal((await live())[0].title, 'ZZJ Two tabs, later');
+  assert.notEqual((await live())[0].id, one.id);
+  assert.equal((await db.all('drafts')).length, 0);
+  assert.equal((await db.all('entries')).find((e) => e.id === one.id).title, 'ZZJ Two tabs', 'the deleted entry was overwritten');
 });

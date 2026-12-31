@@ -12,15 +12,17 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {stripTypeScriptTypes} from 'node:module';
 import {
  newEntry,entryDraft,draftEntry,makeJourney,scriptureOf,withScripture,primaryLinkOf,withPrimaryLink,
- validLinkURL,safeHref,providedMaterial,packMaterial,PASTED_SOURCE_FILENAME,markdown,
+ validLinkURL,safeHref,providedMaterial,packMaterial,PASTED_SOURCE_FILENAME,
 } from '../dist/core.js';
+import { PRIVATE_BY_DEFAULT, buildSharedEntry, renderSharedText } from '../dist/share.js';
+const sharedText = (entry, also = {}, options) => renderSharedText(buildSharedEntry(entry, { ...PRIVATE_BY_DEFAULT, ...also }, options));
 
 // The app's actual importer, type-stripped the same way the other suites do it.
 const tmp=new URL('../.test-tmp/scripture-contract/',import.meta.url);
 await mkdir(tmp,{recursive:true});
-for(const [src,out] of [['lib/entry-kinds.ts','entry-kinds.mjs'],['export/migrate.ts','migrate.mjs']]){
+for(const [src,out] of [['lib/entry-kinds.ts','entry-kinds.mjs'],['lib/story.ts','story.mjs'],['export/migrate.ts','migrate.mjs']]){
  const source=await readFile(new URL('../compat/src/'+src,import.meta.url),'utf8');
- await writeFile(new URL(out,tmp),stripTypeScriptTypes(source).replace("'../lib/entry-kinds'","'./entry-kinds.mjs'"));
+ await writeFile(new URL(out,tmp),stripTypeScriptTypes(source).replace("'../lib/entry-kinds'","'./entry-kinds.mjs'").replace("'../lib/story'","'./story.mjs'"));
 }
 const {migrateExport:appImport}=await import(new URL('migrate.mjs',tmp).href);
 /** Over the wire the way a file travels: JSON and back. */
@@ -155,9 +157,9 @@ test('pasted and text-file provided notes are named for what they are and accept
  assert.equal(material.format,'sermon-notes-json');assert.equal(material.body,pack.bodyMarkdown);
  assert.deepEqual(suggested.scripture,['John 15:1-8']);assert.equal(suggested.church,'Example church');
  // The readable copy carries reference notes with the reader's notes, not behind a private-field choice.
- const shared=markdown(fictionalSermon());
- assert.match(shared,/Main Scripture: John 15:1-8/);assert.match(shared,/## Reference notes/);
- assert.match(shared,/\*\*Psalm 1\*\* — FICTIONAL-COMPAT rooted/);
- assert.match(shared,/Link: https:\/\/example\.org\/fictional-compat — FICTIONAL-COMPAT recording/);
- assert.ok(!markdown({...fictionalSermon(),prayer:'FICTIONAL-COMPAT prayer'}).includes('FICTIONAL-COMPAT prayer'),'prayer still needs its own choice');
+ const shared=sharedText(fictionalSermon());
+ assert.match(shared,/^John 15:1-8/m);assert.match(shared,/^Reference notes$/m);
+ assert.match(shared,/^Psalm 1 — FICTIONAL-COMPAT rooted/m);
+ assert.match(shared,/^FICTIONAL-COMPAT recording — https:\/\/example\.org\/fictional-compat$/m);
+ assert.ok(!sharedText({...fictionalSermon(),prayer:'FICTIONAL-COMPAT prayer'}).includes('FICTIONAL-COMPAT prayer'),'prayer still needs its own choice');
 });
